@@ -59,6 +59,10 @@ const casos = {
     datos: { banco: USUARIO, titular: USUARIO, rnc: USUARIO, tipoCuenta: USUARIO, cuenta: USUARIO },
   }),
   enviarTransferenciaAnulada: () => correo.enviarTransferenciaAnulada({ ...base, referencia: 'PAG-3', motivo: USUARIO }),
+  enviarMensajeAnunciante: () => correo.enviarMensajeAnunciante({
+    para: DESTINATARIO, nombreDueno: USUARIO, anuncio: { id: 'abc', titulo: '2021 Bobcat S650', codigo: 'ABC12345' },
+    de: { nombre: USUARIO, correo: 'comprador@example.com' }, mensaje: USUARIO,
+  }),
   avisarInternamente: () => correo.avisarInternamente({ buzon: 'general', asunto: USUARIO, texto: USUARIO, html: `<p>${USUARIO.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')}</p>` }),
   enviarCodigoContacto: () => correo.enviarCodigoContacto({ ...base, numero: USUARIO, codigo: '123456', minutos: 10 }),
   enviarAvisoTelefonoLiberado: () => correo.enviarAvisoTelefonoLiberado({ ...base, numero: USUARIO }),

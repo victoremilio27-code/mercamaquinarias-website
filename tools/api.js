@@ -5705,8 +5705,9 @@ const enviarMensajeAlVendedor = async (req, res, ctx, idAnuncio) => {
   if (!nombre || nombre.length < 3) return fallo(res, 400, 'Escriba su nombre');
   const correoComprador = texto(c.correo, 160);
   if (!correoValido(correoComprador)) return fallo(res, 400, 'Escriba un correo válido: el vendedor le responde ahí');
-  const telefono = String(c.telefono || '').replace(/\D/g, '');
-  if (telefono && telefono.length !== 10) return fallo(res, 400, 'Indique un teléfono de 10 dígitos o déjelo vacío');
+  /* Sin campo de teléfono: ningún correo del sitio lleva un número (lo
+     vigila correo.prueba.js). Si el comprador quiere, lo escribe en el
+     mensaje; es decisión suya. */
   const mensaje = texto(c.mensaje, 2000);
   if (!mensaje || mensaje.length < 10) return fallo(res, 400, 'Escriba su pregunta (al menos 10 caracteres)');
   const dueno = db.propietarioDe(a.organizacion_id);
@@ -5716,7 +5717,7 @@ const enviarMensajeAlVendedor = async (req, res, ctx, idAnuncio) => {
     para: dueno.correo,
     nombreDueno: dueno.nombre,
     anuncio: { id: a.id, titulo, codigo: String(a.id).slice(0, 8).toUpperCase() },
-    de: { nombre, correo: correoComprador, telefono: telefono || null },
+    de: { nombre, correo: correoComprador },
     mensaje,
   }));
   return responder(res, 201, respuesta);

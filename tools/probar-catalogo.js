@@ -479,7 +479,7 @@ async function bloqueMensaje() {
   try {
     const id = anuncio(S.vendedor.org, { modelo: 'CONMENSAJE', precio: 1200000 });
     const ruta = `/api/anuncios/${id}/mensaje`;
-    const bueno = { nombre: 'Comprador Uno', correo: 'comprador@ejemplo.test', telefono: '8095551234',
+    const bueno = { nombre: 'Comprador Uno', correo: 'comprador@ejemplo.test',
       mensaje: '¿Tiene el registro de mantenimiento?', ms_formulario: 9000 };
 
     let x = await pedir({ metodo: 'POST', url: ruta, cuerpo: bueno, cabeceras: { 'cf-connecting-ip': '200.1.1.1' } });

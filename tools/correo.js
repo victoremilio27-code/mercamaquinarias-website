@@ -1439,7 +1439,7 @@ function enviarDatosTransferencia({ para, nombre, referencia, total, concepto, d
 function enviarMensajeAnunciante({ para, nombreDueno, anuncio, de, mensaje }) {
   const saludo = nombreDueno ? `Hola, ${nombreDueno}:` : 'Hola:';
   const url = `${SITIO}/equipo.html?id=${encodeURIComponent(anuncio.id)}`;
-  const contacto = [de.nombre, de.correo, de.telefono].filter(Boolean).join(' · ');
+  const contacto = [de.nombre, de.correo].filter(Boolean).join(' · ');
   return enviar({
     para,
     responderA: de.correo,

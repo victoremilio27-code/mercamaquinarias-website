@@ -1001,10 +1001,11 @@ function mensajeVendedorHTML(e) {
       <label class="campo-v"><span>Su nombre *</span><input name="nombre" autocomplete="name" required maxlength="120"></label>
       <label class="campo-v"><span>Su correo * <small>(el vendedor le responde ahí)</small></span>
         <input name="correo" type="email" autocomplete="email" required maxlength="160"></label>
-      <label class="campo-v"><span>Teléfono (opcional)</span><input name="telefono" inputmode="tel" autocomplete="tel" maxlength="20"></label>
       <label class="campo-v"><span>Mensaje *</span>
         <textarea name="mensaje" rows="4" required maxlength="2000">Hola, me interesa ${esc(nombreEquipo(e))} (#${esc(codigoAnuncio(e.id))}). ¿Sigue disponible?</textarea></label>
-      <input class="visualmente-oculto" name="sitio_web" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <div class="visualmente-oculto" aria-hidden="true">
+        <label>Su sitio web <input type="text" name="sitio_web" autocomplete="off" tabindex="-1"></label>
+      </div>
       <button class="btn btn--ambar btn--bloque" type="submit">Enviar mensaje</button>
       <p class="mensaje-vendedor__aviso" role="status" hidden></p>
     </form>
