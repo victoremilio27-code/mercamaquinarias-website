@@ -532,6 +532,45 @@ async function montarPasoEquipo() {
   pintarModelos();
   pintarTrenMotriz();
   pintarEspecificaciones();
+
+  /* Atajo de marca y modelo: una sugerencia por cada modelo conocido,
+     con el tipo de equipo para distinguir el mismo modelo en dos tipos.
+     Elegir una rellena la cadena entera con los mismos pintores de
+     arriba, así que el estado que queda es idéntico al de elegir a mano. */
+  const atajo = $('#e-atajo');
+  const listaAtajo = $('#e-atajo-lista');
+  if (atajo && listaAtajo) {
+    const porEtiqueta = new Map();
+    TAXONOMIA.categorias.forEach((c) => (c.subcategorias || []).forEach((s) => {
+      Object.entries(TAXONOMIA.modelos[s.id] || {}).forEach(([idMarca, modelos]) => {
+        const nombreMarcaAtajo = TAXONOMIA.marcas[idMarca] || idMarca;
+        modelos.forEach((m) => {
+          porEtiqueta.set(`${nombreMarcaAtajo} ${m} · ${s.nombre}`,
+            { categoria: c.id, subcategoria: s.id, marca: idMarca, modelo: m });
+        });
+      });
+    }));
+    listaAtajo.innerHTML = [...porEtiqueta.keys()].sort((a, b) => a.localeCompare(b, 'es'))
+      .map((t) => `<option value="${esc(t)}"></option>`).join('');
+    atajo.addEventListener('change', () => {
+      const elegido = porEtiqueta.get(atajo.value);
+      const ayuda = $('#e-atajo-ayuda');
+      if (!elegido) {
+        if (ayuda && atajo.value) ayuda.textContent = 'No está en la lista: elija los campos de abajo y, en modelo, «Otro modelo».';
+        return;
+      }
+      cat.value = elegido.categoria; pintarSub();
+      sub.value = elegido.subcategoria; pintarMarcas();
+      marca.value = elegido.marca; pintarModelos();
+      modelo.value = elegido.modelo; pintarOtroModelo();
+      pintarTrenMotriz();
+      pintarEspecificaciones();
+      // Avisa al guardado del borrador como si se hubiera elegido a mano.
+      [cat, sub, marca, modelo].forEach((s) => s.dispatchEvent(new Event('input', { bubbles: true })));
+      if (ayuda) ayuda.textContent = 'Listo: revise los campos de abajo.';
+      $('#e-anio').focus();
+    });
+  }
 }
 
 /* El modelo que se guarda: el de la lista, o el escrito a mano cuando
