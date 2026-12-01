@@ -3829,6 +3829,8 @@ main { position: relative; }
 .tren-edita__pie { display: flex; align-items: center; gap: 10px; }
 .tren-edita__aviso { font-size: 12px; font-weight: 600; color: var(--verde); }
 .tren-edita__aviso--error { color: var(--texto-peligro); }
+.tren-edita__ancho { grid-column: 1 / -1; }
+.tren-edita textarea { width: 100%; resize: vertical; font: inherit; }
 
 /* Un camión sin motor declarado se señala: en un cabezote es lo
    primero que pregunta el comprador. */

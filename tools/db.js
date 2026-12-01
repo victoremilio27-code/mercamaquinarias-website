@@ -5192,6 +5192,8 @@ function anunciosDeOrganizacion(idOrg) {
     SELECT a.id, a.marca, a.modelo, a.anio, a.categoria, a.subcategoria,
            a.estado, a.precio, a.moneda,
            a.modalidad_precio, a.provincia, a.publicado, a.vence, a.suscripcion_id,
+           -- Lo que el dueño puede editar desde el panel (2026-12).
+           a.descripcion, a.condicion, a.uso_valor, a.uso_unidad,
            a.disponibilidad,
            -- Borradores del particular (fase 05.2): qué eligió y si ya
            -- tiene un cobro esperando. «Pendiente de pago» se deriva de
@@ -5648,6 +5650,23 @@ const guardarTrenMotriz = (idAnuncio, idOrg, t) =>
    máquina que se vendió bajo pedido llega un día al país, y obligar a
    republicarla le costaría sus visitas y su antigüedad. Devuelve si
    cambió algo: con la organización equivocada, no toca nada. */
+/* Lo que el dueño puede cambiar de un anuncio ya publicado (Victor,
+   2026-12-01): precio, si acepta ofertas, descripción, condición y uso.
+   Ni marca, ni modelo, ni fotos: el anuncio se pagó para ese equipo. Las
+   columnas salen de esta lista, nunca de la petición. */
+const CAMPOS_EDITABLES = {
+  precio: 'precio', modalidadPrecio: 'modalidad_precio', descripcion: 'descripcion',
+  condicion: 'condicion', usoValor: 'uso_valor',
+};
+function editarAnuncio(idAnuncio, idOrg, datos) {
+  const claves = Object.keys(CAMPOS_EDITABLES).filter((k) => Object.hasOwn(datos, k));
+  if (!claves.length) return false;
+  const sets = claves.map((k) => `${CAMPOS_EDITABLES[k]} = ?`).join(', ');
+  return abrir().prepare(`UPDATE anuncios SET ${sets}, actualizado = ?
+     WHERE id = ? AND organizacion_id = ? AND estado IN ('activo', 'pausado')`)
+    .run(...claves.map((k) => datos[k]), ahora(), idAnuncio, idOrg).changes > 0;
+}
+
 const guardarDisponibilidad = (idAnuncio, idOrg, valor) =>
   abrir().prepare(`UPDATE anuncios SET disponibilidad = ?, actualizado = ?
      WHERE id = ? AND organizacion_id = ?`)
@@ -7501,7 +7520,7 @@ module.exports = {
   /* Alcance y métricas del vendedor (fase 10). */
   registrarContacto, contactosDeOrganizacion, fotoParaCompartir, copiaDeAnuncio,
   /* Fase 8: moneda y disponibilidad en el catálogo. */
-  tasaUsd, DISPONIBILIDADES, guardarDisponibilidad,
+  tasaUsd, DISPONIBILIDADES, guardarDisponibilidad, editarAnuncio, CAMPOS_EDITABLES,
   /* Fase 05.2: el borrador del particular vive en el servidor. */
   ANIO_SIN_DEFINIR, crearBorrador, guardarBorrador, borradorDe, contarBorradores, borradoresAbandonados, pagoPendienteDeAnuncio,
   publicarBorradorSinCosto,

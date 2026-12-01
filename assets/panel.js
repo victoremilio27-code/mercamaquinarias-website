@@ -149,6 +149,7 @@ let RENOVAR_OBJETIVO = null;  // { idAnuncio, r } de la renovación abierta
 let MEMBRESIAS = [];
 let EXENTA = false;
 let TREN_ABIERTO = null;      // id del anuncio con el editor desplegado
+let EDITAR_ABIERTO = null;    // id del anuncio con el editor de datos desplegado
 
 /* Pagos pedidos y todavía sin confirmar, de /api/membresias. Van aparte
    de MEMBRESIAS a propósito: un pago en espera no es un cupo, y sumarlo
@@ -688,6 +689,45 @@ function filaTrenHTML(a) {
   </tr>`;
 }
 
+/* Editar un anuncio publicado (Victor, 2026-12-01): precio, si acepta
+   ofertas, descripción, condición y uso. Ni marca, ni modelo, ni fotos:
+   el anuncio se pagó para ese equipo. Misma fila desplegable que el motor. */
+function filaEditarHTML(a) {
+  const condiciones = CONDICIONES.map((c) => c.nombre);
+  if (a.condicion && !condiciones.includes(a.condicion)) condiciones.unshift(a.condicion);
+  const unidad = a.uso_unidad === 'km' ? 'km' : 'horas';
+  return `<tr class="tren-fila" data-editar-de="${esc(a.id)}">
+    <td colspan="7">
+      <div class="tren-edita">
+        <label class="campo-v"><span>Precio (${esc(a.moneda === 'USD' ? 'US$' : 'RD$')})</span>
+          <input type="number" min="1" step="1" inputmode="numeric" data-editar-campo="precio" value="${esc(a.precio ?? '')}">
+        </label>
+        <label class="campo-v"><span>Negociable</span>
+          <select data-editar-campo="modalidadPrecio">
+            <option value="fijo"${a.modalidad_precio !== 'ofertas' ? ' selected' : ''}>Fijo</option>
+            <option value="ofertas"${a.modalidad_precio === 'ofertas' ? ' selected' : ''}>Acepta ofertas</option>
+          </select>
+        </label>
+        <label class="campo-v"><span>Condición</span>
+          <select data-editar-campo="condicion">
+            ${condiciones.map((c) => `<option${c === a.condicion ? ' selected' : ''}>${esc(c)}</option>`).join('')}
+          </select>
+        </label>
+        <label class="campo-v"><span>Uso (${unidad})</span>
+          <input type="number" min="0" step="1" inputmode="numeric" data-editar-campo="usoValor" value="${esc(a.uso_valor ?? '')}">
+        </label>
+        <label class="campo-v tren-edita__ancho"><span>Descripción</span>
+          <textarea rows="4" maxlength="4000" data-editar-campo="descripcion">${esc(a.descripcion || '')}</textarea>
+        </label>
+        <div class="tren-edita__pie">
+          <button type="button" class="btn btn--ambar btn--chico" data-guardar-editar="${esc(a.id)}">Guardar cambios</button>
+          <span class="tren-edita__aviso" data-aviso-editar="${esc(a.id)}" role="status"></span>
+        </div>
+      </div>
+    </td>
+  </tr>`;
+}
+
 /* ── Tabla de anuncios ──────────────────────────────────── */
 
 /* El plan de un equipo, y cómo cambiarlo. Es lo que faltaba: el plan
@@ -826,6 +866,10 @@ function filaAnuncio(a) {
              ${a.motor_marca ? 'Motor' : 'Falta el motor'}
            </button>`
         : ''}
+      ${a.estado === 'activo' || a.estado === 'pausado'
+        ? `<button type="button" class="btn-tabla" data-editar-anuncio="${esc(a.id)}"
+             aria-label="Editar ${esc(nombreDe(a))}">Editar</button>`
+        : ''}
       <button type="button" class="btn-tabla" data-duplicar="${esc(a.id)}"
         aria-label="Duplicar ${esc(nombreDe(a))}">Duplicar</button>
       ${a.estado !== 'vendido' ? botonDisponibilidad(a) : ''}
@@ -849,7 +893,8 @@ function pintarTabla() {
   // cuando está abierta: la tabla no carga cuatro selectores por cada
   // camión que nadie ha pedido editar.
   $('#filasAnuncios').innerHTML = lista
-    .map((a) => filaAnuncio(a) + (TREN_ABIERTO === a.id ? filaTrenHTML(a) : ''))
+    .map((a) => filaAnuncio(a) + (TREN_ABIERTO === a.id ? filaTrenHTML(a) : '')
+      + (EDITAR_ABIERTO === a.id ? filaEditarHTML(a) : ''))
     .join('');
 
   const vacia = $('#tablaVacia');
@@ -1351,6 +1396,40 @@ async function montarPanel() {
     if (!btn) return;
     TREN_ABIERTO = TREN_ABIERTO === btn.dataset.tren ? null : btn.dataset.tren;
     pintarTabla();
+  });
+
+  /* Abrir, cerrar y guardar el editor de datos del anuncio. `api()` lanza
+     si la respuesta no es ok: el aviso de la fila dice por qué. */
+  $('#filasAnuncios').addEventListener('click', (ev) => {
+    const btn = ev.target.closest('[data-editar-anuncio]');
+    if (!btn) return;
+    EDITAR_ABIERTO = EDITAR_ABIERTO === btn.dataset.editarAnuncio ? null : btn.dataset.editarAnuncio;
+    pintarTabla();
+  });
+  $('#filasAnuncios').addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('[data-guardar-editar]');
+    if (!btn) return;
+    const id = btn.dataset.guardarEditar;
+    const fila = document.querySelector(`[data-editar-de="${CSS.escape(id)}"]`);
+    const aviso = fila.querySelector('[data-aviso-editar]');
+    const cuerpo = {};
+    fila.querySelectorAll('[data-editar-campo]').forEach((c) => { cuerpo[c.dataset.editarCampo] = c.value; });
+    btn.disabled = true;
+    aviso.textContent = 'Guardando…';
+    try {
+      const r = await api(`/anuncios/${encodeURIComponent(id)}/datos`, { metodo: 'PATCH', cuerpo });
+      const a = ANUNCIOS.find((x) => x.id === id);
+      if (a && r && r.anuncio) {
+        ['precio', 'modalidad_precio', 'descripcion', 'condicion', 'uso_valor'].forEach((k) => { a[k] = r.anuncio[k]; });
+      }
+      EDITAR_ABIERTO = null;
+      pintarTabla();
+      avisoPlan('Cambios guardados: el anuncio ya los muestra.', false);
+    } catch (e) {
+      btn.disabled = false;
+      aviso.classList.add('tren-edita__aviso--error');
+      aviso.textContent = e.message;
+    }
   });
 
   /* Duplicar un anuncio (MET-04). No crea nada aquí: solo abre el

@@ -5670,6 +5670,33 @@ const editarDisponibilidad = conSesion(async (req, res, ctx, idAnuncio) => {
   return responder(res, 200, { anuncio: { id: idAnuncio, disponibilidad: c.disponibilidad } });
 });
 
+/* Editar un anuncio publicado o pausado: solo los campos de
+   `db.CAMPOS_EDITABLES`, validados con la misma función que al publicar
+   para que no haya dos criterios de qué es un precio válido. */
+const editarDatosAnuncio = conSesion(async (req, res, ctx, idAnuncio) => {
+  const c = await leerCuerpo(req);
+  const a = db.anuncio(idAnuncio);
+  if (!a || !ctx.organizacion || a.organizacion_id !== ctx.organizacion.id) {
+    return fallo(res, 404, 'Ese anuncio no es suyo o no existe');
+  }
+  if (!['activo', 'pausado'].includes(a.estado)) {
+    return fallo(res, 409, 'Solo se editan los anuncios publicados o pausados.');
+  }
+  const soloEditables = Object.fromEntries(Object.keys(db.CAMPOS_EDITABLES)
+    .filter((k) => Object.hasOwn(c, k)).map((k) => [k, c[k]]));
+  if (!Object.keys(soloEditables).length) return fallo(res, 400, 'No hay nada que cambiar');
+  // El precio no se puede dejar vacío en un anuncio publicado.
+  if (Object.hasOwn(soloEditables, 'precio') && String(soloEditables.precio ?? '').trim() === '') {
+    return fallo(res, 400, 'El precio debe estar entre 1 y 10,000,000,000');
+  }
+  const v = validarCamposAnuncio(soloEditables, { fotos_maximas: 0, videos_maximos: 0 }, { completo: false, actual: a });
+  if (v.error) return fallo(res, 400, v.error);
+  const datos = Object.fromEntries(Object.keys(db.CAMPOS_EDITABLES)
+    .filter((k) => Object.hasOwn(v.datos, k)).map((k) => [k, v.datos[k]]));
+  if (!db.editarAnuncio(idAnuncio, ctx.organizacion.id, datos)) return fallo(res, 404, 'Ese anuncio no es suyo o no existe');
+  return responder(res, 200, { anuncio: db.anuncio(idAnuncio) });
+});
+
 /* Catálogo. Busca, filtra, ordena y pagina en el servidor: el
    navegador ya no recibe el inventario entero para cribarlo, que era
    lo que iba a romperse al llegar a los miles de anuncios. */
@@ -6115,6 +6142,7 @@ const RUTAS = [
   ['PATCH', /^\/api\/anuncios\/([\w-]+)\/plan$/, cambiarPlanDeAnuncio],
   ['PATCH', /^\/api\/anuncios\/([\w-]+)\/tren-motriz$/, editarTrenMotriz],
   ['PATCH', /^\/api\/anuncios\/([\w-]+)\/disponibilidad$/, editarDisponibilidad],
+  ['PATCH', /^\/api\/anuncios\/([\w-]+)\/datos$/, editarDatosAnuncio],
   // Renovar el MISMO anuncio (05.3). Subruta: va antes que las genéricas de /api/anuncios/:id.
   ['POST', /^\/api\/anuncios\/([\w-]+)\/renovar$/, renovarAnuncio],
   ['PATCH', /^\/api\/anuncios\/([\w-]+)$/, cambiarEstado],

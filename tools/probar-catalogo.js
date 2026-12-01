@@ -435,6 +435,38 @@ async function bloqueVendido() {
   comprobar(x.codigo === 200 && x.datos.anuncio.telefonos.length > 0, 'el dueño sigue viendo sus teléfonos');
 }
 
+/* ── Editar un anuncio publicado (Victor, 2026-12-01) ─────────
+   Precio, si acepta ofertas, descripción, condición y horas. Ni la
+   marca, ni el modelo, ni las fotos: eso cambiaría el equipo y el
+   anuncio ya está pagado para ese equipo. */
+async function bloqueEditar() {
+  console.log('\nEditar un anuncio publicado');
+  const org = S.vendedor.org;
+  const id = anuncio(org, { modelo: 'EDITABLE', precio: 1000000 });
+  const ruta = `/api/anuncios/${id}/datos`;
+
+  let x = await pedir({ metodo: 'PATCH', url: ruta, cabeceras: S.comoVendedor, cuerpo: {
+    precio: 950000, modalidadPrecio: 'ofertas', descripcion: 'Rebajado, con cucharón nuevo.',
+    condicion: 'Muy bueno', usoValor: 4200, modelo: 'OTRO', marca: 'komatsu',
+  } });
+  const a = db.anuncio(id);
+  comprobar(x.codigo === 200 && a.precio === 950000 && a.modalidad_precio === 'ofertas'
+    && a.descripcion === 'Rebajado, con cucharón nuevo.' && a.condicion === 'Muy bueno' && a.uso_valor === 4200,
+  `el dueño cambia precio, ofertas, descripción, condición y horas (${x.codigo})`);
+  comprobar(a.modelo === 'EDITABLE' && a.marca === 'caterpillar', 'la marca y el modelo no se tocan');
+
+  x = await pedir({ metodo: 'PATCH', url: ruta, cabeceras: S.comoVendedor, cuerpo: { precio: 0 } });
+  comprobar(x.codigo === 400 && db.anuncio(id).precio === 950000, `un precio inválido es 400 y no cambia nada (${x.codigo})`);
+  x = await pedir({ metodo: 'PATCH', url: ruta, cabeceras: S.comoVendedor, cuerpo: { usoValor: -5 } });
+  comprobar(x.codigo === 400, `horas negativas: 400 (${x.codigo})`);
+  x = await pedir({ metodo: 'PATCH', url: ruta, cabeceras: S.comoVendedor, cuerpo: {} });
+  comprobar(x.codigo === 400, `sin nada que cambiar: 400 (${x.codigo})`);
+  x = await pedir({ metodo: 'PATCH', url: ruta, cabeceras: S.comoAjeno, cuerpo: { precio: 1 } });
+  comprobar(x.codigo === 404 && db.anuncio(id).precio === 950000, `otra cuenta no puede: 404 (${x.codigo})`);
+  x = await pedir({ metodo: 'PATCH', url: ruta, cuerpo: { precio: 1 } });
+  comprobar(x.codigo === 401, `sin sesión: 401 (${x.codigo})`);
+}
+
 (async () => {
   console.log('\nMercaMaquinarias · comprobaciones del catálogo\n');
   sembrar();
@@ -444,6 +476,7 @@ async function bloqueVendido() {
   await bloquePaginacion();
   await bloquePortales();
   await bloqueVendido();
+  await bloqueEditar();
 
   console.log(`\n${bien} bien, ${mal} mal`);
   process.exit(mal ? 1 : 0);
