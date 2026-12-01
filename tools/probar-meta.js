@@ -123,7 +123,7 @@ comprobar(jsonDelHtml(htmlDealer).description === descripcionPeligrosa,
 console.log('\nPáginas fijas');
 const rutasFijas = [
   '/', '/equipos.html', '/categorias.html', '/dealers.html', '/alquiler.html',
-  '/importar.html', '/planes.html', '/contacto.html', '/estafas.html', '/legal.html',
+  '/importar.html', '/planes.html', '/contacto.html', '/estafas.html', '/consejos.html', '/legal.html',
 ];
 for (const ruta of rutasFijas) {
   const archivo = ruta === '/' ? 'index.html' : ruta.slice(1);

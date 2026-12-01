@@ -41,41 +41,22 @@ léelo al empezar una sesión nueva, antes de explorar a ciegas.
 Victor trabaja también en sesiones en la nube, que gastan un crédito propio. Allí no hay
 nada de su PC: ni su `CLAUDE.md` global ni la memoria de sesiones anteriores.
 `tools/preparar-nube.sh` deja Node ≥ 22.5 y `npm ci`. Va configurado como script de
-preparación del entorno, y el mismo script sirve para el entorno de Codex.
+preparación del entorno.
 
 Una misma fase no se trabaja a la vez en la nube y en local: cada sesión en su rama.
 
-## Delegación a Codex (vía GitHub) — desde el 2026-10-01
+## Cómo se trabaja desde el 2026-12-01
 
-**GSD se dejó de usar el 2026-10-01** para gastar menos tokens: nada de `gsd-*`, de
-agentes planificadores ni de PLAN/VERIFICATION por fase. `.planning/ROADMAP.md` y
-`.planning/STATE.md` siguen siendo el orden y el relevo, como documentos normales; el
-resto de `.planning/` es historia y no se relee salvo que la tarea lo necesite.
+**Solo trabaja Claude.** Codex se dejó de usar el 2026-12-01 (Victor): no hay delegación,
+ni parches por comentario, ni tandas. Claude planifica, implementa, prueba y publica.
+**GSD tampoco se usa** (desde el 2026-10-01): nada de `gsd-*`, de agentes planificadores
+ni de PLAN/VERIFICATION por fase. `.planning/ROADMAP.md` y `.planning/STATE.md` siguen
+siendo el orden y el relevo; el resto de `.planning/` es historia.
 
-- **Claude planifica, decide el diseño, revisa y verifica. Codex implementa.**
-- Se delega: funciones con especificación clara, refactors mecánicos, pruebas, tareas
-  repetitivas. No se delega: tareas ambiguas ni decisiones de arquitectura.
-- **Lo fiscal y los precios (NCF, ITBIS, notas de crédito, `assets/precios.js`) se
-  delegan solo con red:** Claude escribe *antes* las pruebas que fijan el comportamiento
-  (y las sube en el mismo PR o en uno previo), Codex implementa hasta que pasen sin
-  tocarlas, y Claude revisa ese diff línea a línea. Migraciones de `tools/db.js` y
-  cualquier cosa que toque la base de producción no se delegan nunca.
-- Cómo: la tarea va en un issue o PR, en un comentario que empieza con `@codex`. Tiene que
-  ser autocontenida, porque Codex no ve esta conversación: objetivo, archivos, requisitos,
-  qué no tocar y el criterio de «terminado» (qué pruebas de `npm run` deben pasar).
-- Codex lee `AGENTS.md`, que lo manda a este archivo.
-- **Codex no puede subir nada a GitHub** desde una mención (su entorno no tiene remoto;
-  comprobado en el issue #54 y el PR #55). Por eso el ciclo es: Claude abre la rama y el
-  PR, encarga la tarea con `@codex` en ese PR, Codex responde con un `git format-patch`
-  en un bloque `diff`, y Claude lo descarga **por la API** (no copiándolo a mano:
-  `curl https://api.github.com/repos/<repo>/issues/comments/<id>`, sacar el bloque y
-  `git am --keep-cr`), corre las pruebas y lo sube. Si el parche no aplica, se le
-  devuelve con `@codex` diciendo por qué.
-- La palabra `@codex` solo se escribe para encargar algo: con nombrarlo en la
-  descripción de un PR ya arranca una tarea (pasó en el PR #53).
-- Al terminar: Claude revisa el diff del PR y corre las pruebas que toque. Lo que Codex
-  diga que hizo es solo una afirmación hasta verificarlo. El PR de Codex sigue la misma
-  regla de publicar: CI en verde antes de fusionar.
+- **Lo fiscal y los precios (NCF, ITBIS, notas de crédito, `assets/precios.js`)** se
+  cambian con la prueba que fija el comportamiento escrita *antes* del cambio.
+- Migraciones de `tools/db.js` y cualquier cosa que toque la base de producción: con
+  respaldo verificado y revisadas línea a línea antes de fusionar.
 - Para ahorrar tokens: sin subagentes para lo que se resuelve con unas pocas búsquedas,
   sin releer lo que ya está en contexto, y la revisión cubre solo lo que cambió.
 

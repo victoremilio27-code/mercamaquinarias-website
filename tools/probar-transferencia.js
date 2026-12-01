@@ -61,6 +61,13 @@ for (const k of Object.keys(process.env)) {
 }
 
 const db = require('./db');
+
+/* La promoción de lanzamiento del Estándar terminó el 2026-11-30 y las
+   secciones que prueban el cobro de cero fallaban desde ese día en todas
+   las ramas. Se alarga SOLO en esta base temporal, para que la prueba no
+   dependa del calendario; producción sigue cobrando el precio normal. */
+db.abrir().prepare("UPDATE planes SET promo_hasta = ? WHERE id = 'estandar' AND precio_promocional IS NOT NULL")
+  .run(db.sumarDias(60).slice(0, 10));
 const pagos = require('./pagos');
 const transferencia = require('./transferencia');
 const api = require('./api');
@@ -1228,7 +1235,7 @@ db.cargarSecuencia({
      admite como RNC, se rechazaba. Y con la B01 agotada o vencida, quien
      pedía comprobante con RNC pagaba y recibía un recibo sin aviso. Todo
      se comprueba ANTES de anotar el pago. */
-  console.log('\n35. Pagar con RNC: dígito verificador, cédula y sin B01');
+  console.log('\n35. Pagar con RNC: dígito verificador, cédula y sin B01 (e-CF aparte)');
   {
     encender();
     const quien = cuentaConLegales('rnc-transferencia@prueba.invalid', 'Comprador con RNC');
@@ -1237,6 +1244,17 @@ db.cargarSecuencia({
       razonSocial: 'Comprador de Prueba, S.R.L.', direccionFiscal: 'Calle Primera 1, Santo Domingo',
     });
     db.cargarSecuencia({ tipo: 'B01', nombre: 'Crédito fiscal', desde: 1, hasta: 50, vence: '2027-12-31', usaSitio: true });
+
+    /* Apagado (como está hoy en producción): ni un RNC válido cobra. */
+    const servicios = require('../assets/servicios.js');
+    let antesApagado = pagosTotales();
+    let rApagado = await comprar(conRnc('131279759'), quien);
+    ok(rApagado.codigo === 409 && /consumidor final/.test((rApagado.datos || {}).error || '') && pagosTotales() === antesApagado,
+      `con el cobro con RNC apagado, 409 sin pago: ${rApagado.codigo} ${(rApagado.datos || {}).error || ''}`);
+    rApagado = await comprar({ plan: 'destacado', cupo: 1, dias: 30 }, quien);
+    ok(rApagado.codigo === 202, `apagado, pagar sin RNC sigue funcionando: ${rApagado.codigo}`);
+    // Lo de abajo prueba la validación del día que se encienda.
+    servicios.COBRO_CON_RNC.activo = true;
 
     let antes = pagosTotales();
     let r = await comprar(conRnc('131279750'), quien);
@@ -1254,13 +1272,18 @@ db.cargarSecuencia({
     ejecuta("UPDATE secuencias_ncf SET siguiente = hasta + 1 WHERE tipo = 'B01'");
     antes = pagosTotales();
     r = await comprar(conRnc('131279759'), quien);
-    ok(r.codigo === 409 && /RNC/.test((r.datos || {}).error || '') && pagosTotales() === antes,
-      `sin B01, pagar con RNC es un 409 sin pago: ${r.codigo} ${(r.datos || {}).error}`);
+    /* Desde el 2026-12-01 la empresa emite e-CF por su sistema de
+       facturación electrónica, fuera del sitio: sin B01 se cobra igual y
+       el sitio da un recibo. Antes era un 409 que dejaba a las empresas
+       sin poder pagar cuando vencía el rango (venció el 2026-11-30). */
+    ok(r.codigo === 202 && pagosTotales() === antes + 1,
+      `sin B01, pagar con RNC se acepta: ${r.codigo} ${(r.datos || {}).error || ''}`);
     r = await comprar({ plan: 'destacado', cupo: 1, dias: 30 }, quien);
     ok(r.codigo === 202, `sin B01, pagar sin RNC sigue funcionando: ${r.codigo}`);
     ejecuta("UPDATE secuencias_ncf SET siguiente = 1, vence = '2026-01-01' WHERE tipo = 'B01'");
     r = await comprar(conRnc('131279759'), quien);
-    ok(r.codigo === 409, `con la B01 vencida, también 409: ${r.codigo}`);
+    ok(r.codigo === 202, `con la B01 vencida, también se acepta: ${r.codigo}`);
+    servicios.COBRO_CON_RNC.activo = false;
   }
 
   apagar();

@@ -626,9 +626,15 @@ function montarBuscador() {
 /* Campos que viajan en la URL. La URL es el estado de la búsqueda:
    se puede compartir, marcar y volver atrás con el botón del
    navegador, que es lo que se espera de un catálogo. */
+/* El código público de un anuncio: los 8 primeros caracteres de su id,
+   en mayúsculas. El servidor reconoce el mismo patrón en la búsqueda
+   (CODIGO_ANUNCIO en tools/db.js); si uno cambia, cambia el otro. */
+const codigoAnuncio = (id) => String(id || '').slice(0, 8).toUpperCase();
+const esCodigoAnuncio = (q) => /^#?[0-9a-f]{8}$/i.test(String(q || '').trim());
+
 const CAMPOS_BUSQUEDA = ['q', 'categoria', 'subcategoria', 'marca', 'provincia',
   'condicion', 'anioMin', 'anioMax', 'precioMin', 'precioMax', 'horasMax',
-  'disponibilidad', 'permuta', 'itbis'];
+  'disponibilidad', 'permuta', 'itbis', 'vendedor', 'video'];
 
 function pintarFiltrosEspecificaciones(form, filtros) {
   const contenedor = $('#filtrosEspecificaciones');
@@ -658,6 +664,7 @@ const ROTULO_FILTRO = {
   precioMin: 'Desde', precioMax: 'Hasta', horasMax: 'Hasta',
   // «Venta» y no «Condición»: ese rótulo ya es el del estado del equipo.
   disponibilidad: 'Dónde', permuta: 'Venta', itbis: 'Venta', implemento: 'Implemento',
+  vendedor: 'Vendedor', video: 'Medios',
 };
 
 /* Lo que dice el chip de los filtros que no son una cifra ni un nombre:
@@ -666,6 +673,8 @@ const VALOR_FILTRO = {
   disponibilidad: { 'en-pais': 'Ya en el país', 'bajo-pedido': 'Bajo pedido' },
   permuta: { 1: 'Acepta permuta' },
   itbis: { 1: 'ITBIS incluido' },
+  vendedor: { dealer: 'Solo dealers', particular: 'Solo particulares' },
+  video: { 1: 'Con video' },
 };
 
 /* El texto del chip, o '' si el valor no es uno de los conocidos. Solo
@@ -790,6 +799,7 @@ async function montarResultados() {
         : VALOR_FILTRO[k] ? (textoValorFiltro(k, v) || v)
         : /precio/i.test(k) ? pesos(v)
         : k === 'horasMax' ? `${miles(v)} h`
+        : k === 'marca' ? nombreMarca(v)
         : /^e_.+_(?:min|max)$/.test(k) ? `${v} ${(especificacionesDe(filtros.categoria, filtros.subcategoria)
           .find((item) => k === `e_${item.id}_min` || k === `e_${item.id}_max`) || {}).unidad || ''}`
         : v;
@@ -810,6 +820,14 @@ async function montarResultados() {
   cont.setAttribute('aria-busy', 'true');
   const r = await buscarEquipos({ ...filtros, orden: p.get('orden'), pagina: p.get('pagina') });
   cont.setAttribute('aria-busy', 'false');
+
+  /* Buscar por código: si lo escrito es el código de un anuncio y hay
+     exactamente uno, se va directo a su ficha. `replace` y no `href`:
+     volver atrás debe llevar a donde se buscó, no a esta lista de uno. */
+  if (esCodigoAnuncio(filtros.q) && r.total === 1 && r.anuncios[0]) {
+    location.replace(`equipo.html?id=${encodeURIComponent(r.anuncios[0].id)}`);
+    return;
+  }
 
   // Se dice con qué cambio se compararon los dólares: un comprador que
   // filtra «desde RD$1,000,000» y ve un precio en US$ tiene que poder
@@ -1441,6 +1459,7 @@ async function montarDetalle() {
       <aside class="detalle__panel">
         <p class="detalle__cat">${esc(nombreCategoria(e.categoria))}${e.subcategoria ? ` · ${esc(e.subcategoria_nombre || e.subcategoria)}` : ''}</p>
         <h1 class="detalle__titulo">${esc(nombreEquipo(e))}</h1>
+        <p class="detalle__codigo">Anuncio <span class="num">#${esc(codigoAnuncio(e.id))}</span></p>
         <p class="detalle__sitio">${icono('i-pin')} ${esc([e.municipio, e.provincia].filter(Boolean).join(', ') || 'República Dominicana')}</p>
         ${disponibilidadHTML(e)}
 
@@ -2699,9 +2718,13 @@ function refrescarMarcasActivas() {
   $$('select[data-marcas="activas"]').forEach((sel) => {
     const elegida = sel.value;
     sel.length = 1;                       // conserva «Todas las marcas»
-    marcasConEquipos().forEach((m) => sel.add(new Option(m.marca, m.marca)));
+    /* El nombre con mayúsculas y cuántos hay, como «Caterpillar (18)»:
+       aquí salía el id interno («john_deere», «case_ce») porque este
+       relleno pisaba al de montarSelects, que sí ponía el nombre. */
+    marcasConEquipos().forEach((m) =>
+      sel.add(new Option(`${m.marca_nombre || nombreMarca(m.marca)} (${miles(m.total)})`, m.marca)));
     if (elegida) {
-      if (![...sel.options].some((o) => o.value === elegida)) sel.add(new Option(elegida, elegida));
+      if (![...sel.options].some((o) => o.value === elegida)) sel.add(new Option(nombreMarca(elegida), elegida));
       sel.value = elegida;
     }
   });

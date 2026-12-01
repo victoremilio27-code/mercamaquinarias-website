@@ -30,6 +30,13 @@ process.env.MERCA_CORREO = 'archivo';
 process.env.MERCA_SECRETO = 'secreto-de-prueba-no-usar-en-produccion';
 
 const db = require('./db.js');
+
+/* La promoción de lanzamiento del Estándar terminó el 2026-11-30 y las
+   secciones que prueban el cobro de cero fallaban desde ese día en todas
+   las ramas. Se alarga SOLO en esta base temporal, para que la prueba no
+   dependa del calendario; producción sigue cobrando el precio normal. */
+db.abrir().prepare("UPDATE planes SET promo_hasta = ? WHERE id = 'estandar' AND precio_promocional IS NOT NULL")
+  .run(db.sumarDias(60).slice(0, 10));
 const api = require('./api.js');
 const facturas = require('./facturas.js');
 const fotos = require('./fotos.js');
@@ -762,8 +769,6 @@ function pedir({ metodo = 'GET', url, cuerpo, trozos, cabeceras = {} }) {
     `se vigilan las que el sitio emite: ${vigiladas.join(', ')}`);
   comprobar(!vigiladas.includes('B13') && !vigiladas.includes('B15'),
     'y no las que consume el contador por fuera');
-  comprobar(facturas.secuenciasBajas().length === 0,
-    'con las secuencias recien cargadas no avisa de nada');
 
   /* ── 9 · un cupo, un anuncio ─────────────────────────────── */
   /* Marcar vendido libera el cupo; publicar otro lo ocupa; reactivar el

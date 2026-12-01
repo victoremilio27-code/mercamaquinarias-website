@@ -4919,6 +4919,11 @@ const POR_PAGINA_MAX = 60;
 /* Traduce los filtros a WHERE + parámetros. Se usa dos veces por
    búsqueda —una para contar y otra para traer la página—, así que
    vive aparte en lugar de duplicarse. */
+/* El código público de un anuncio: los 8 primeros caracteres
+   hexadecimales de su id, con o sin «#» delante. */
+const CODIGO_ANUNCIO = /^#?([0-9a-f]{8})$/;
+const TIPOS_VENDEDOR = ['dealer', 'particular'];
+
 function filtrosCatalogo(f = {}) {
   // `:ahora` se ata siempre, aunque el orden pedido no lo use: SQLite
   // rechaza un parámetro con nombre que la sentencia no menciona, y
@@ -5007,6 +5012,30 @@ function filtrosCatalogo(f = {}) {
   // aparecer en alguno, así "komatsu santiago" acota de verdad en vez
   // de devolver todo lo que tenga una u otra.
   const palabras = String(f.q || '').trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
+
+  /* «Buscar por código», como en los portales de vehículos: la ficha
+     enseña «Anuncio #380E012E» (los 8 primeros caracteres del id) y el
+     comprador que lo apuntó lo escribe en el buscador. Un código así
+     no aparece nunca en marca, modelo ni provincia, así que buscarlo
+     como texto devolvía siempre cero. Sin migración: los ids son UUID
+     y el prefijo basta. */
+  const codigo = palabras.length === 1 && CODIGO_ANUNCIO.exec(palabras[0]);
+  if (codigo) {
+    donde.push('a.id LIKE :codigo');
+    p.codigo = `${codigo[1]}%`;
+    palabras.length = 0;
+  }
+
+  // Quién vende: el comprador de maquinaria distingue entre un dealer
+  // con taller y garantía y un particular que vende su único equipo.
+  if (TIPOS_VENDEDOR.includes(f.vendedor)) {
+    donde.push('EXISTS (SELECT 1 FROM organizaciones ov WHERE ov.id = a.organizacion_id AND ov.tipo = :vendedor)');
+    p.vendedor = f.vendedor;
+  }
+  // Solo anuncios con video: ver la máquina trabajando vale más que diez
+  // fotos para saber si el motor y la hidráulica responden.
+  if (f.conVideo) donde.push('EXISTS (SELECT 1 FROM anuncio_videos av WHERE av.anuncio_id = a.id)');
+
   palabras.forEach((palabra, i) => {
     donde.push(`(LOWER(a.marca || ' ' || a.modelo || ' ' || a.categoria || ' ' ||
                  COALESCE(a.subcategoria, '') || ' ' || COALESCE(a.provincia, '') || ' ' ||

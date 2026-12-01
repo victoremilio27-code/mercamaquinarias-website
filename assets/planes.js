@@ -677,8 +677,9 @@ function montarComprobante() {
   const bloque = $('#bloqueComprobante');
   if (!bloque) return;
 
-  // Sin sesión no hay a quién facturar todavía.
-  if (!haySesion()) return;
+  // Sin sesión no hay a quién facturar todavía. Con el cobro con RNC
+  // apagado (assets/servicios.js) el bloque no se enseña.
+  if (!haySesion() || !window.cobroConRncActivo()) return;
   bloque.hidden = false;
 
   const org = SESION.organizacion;

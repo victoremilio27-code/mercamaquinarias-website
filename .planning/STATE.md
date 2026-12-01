@@ -16,7 +16,33 @@ progress:
 
 # Project State
 
-## Para retomar (actualizado 2026-10-10) — EMPIEZA AQUÍ
+## Para retomar (actualizado 2026-12-01) — EMPIEZA AQUÍ
+
+**Desde el 2026-12-01 Codex no se usa: solo trabaja Claude** (ver `CLAUDE.md`). Todo lo de abajo sobre
+tandas, `@codex`, parches y `tools/codex.js` es historia: el recolector, `AGENTS.md`, `CICLO.md`,
+`VIERNES.md` y `.planning/parches/` se borraron. La rutina horaria `trig_01LFZXbkzYZKDeh7unVLFPff`
+sigue pausada y ya no tiene sentido (era el ciclo con Codex): Victor decide si se borra.
+
+**Hecho el 2026-12-01 (rama `claude/admiring-carson-z6c66f`):**
+- Análisis completo de supercarros.com y comparativa: `.planning/COMPARATIVA-SUPERCARROS.md`.
+- Adaptado de SuperCarros: buscar por código («Anuncio #XXXXXXXX» en la ficha, 8 primeros caracteres del
+  id, sin migración), filtro de vendedor (dealers/particulares), «solo con video», marcas con conteo (y
+  arreglo: el selector enseñaba «john_deere»), página `consejos.html`.
+- Fiscal: fuera los avisos de NCF (tarea diaria, aviso URGENTE de B01, panel de la consola, sección del
+  informe). Sin B01 ya no se rechaza al cliente con RNC; el recibo dice que el e-CF se emite aparte
+  (leyenda solo para recibos desde el 2026-12-01). El motor de NCF sigue, nada emitido se tocó.
+- Las pruebas de la promoción del Estándar fallaban en todas las ramas desde el 2026-11-30 (fin de la
+  promoción): ahora la alargan solo en su base temporal.
+- Pendientes de Victor con costos e investigación del e-CF: `.planning/PENDIENTES-VICTOR.md`.
+- Plan de publicidad ejecutable por Claude: `.planning/PLAN-PUBLICIDAD.md` (bloqueado por su §0).
+
+**BLOQUEANTE (solo Victor):** producción sigue con `"metodosPago": []`: nadie puede pagar ni publicar.
+Arreglo en `deploy/README.md` §10b (cinco `MERCA_TRANSFERENCIA_*`).
+
+**Siguiente para Claude:** registro de origen (UTM) de `PLAN-PUBLICIDAD.md` §5, y después ejecutar el plan
+semana a semana cuando se cumpla su §0.
+
+## Notas de la sesión del 2026-10-10
 
 Prompt para abrir el próximo chat: *«Retoma MercaMaquinarias: lee CLAUDE.md y "Para retomar" de
 .planning/STATE.md y sigue.»*

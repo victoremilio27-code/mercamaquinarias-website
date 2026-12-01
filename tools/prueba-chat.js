@@ -89,7 +89,12 @@ const respuestaBuena = (txt) => ({ estado: 200, datos: { stop_reason: 'end_turn'
   comprobar((sis.match(/DENTRO de alcance/g) || []).length === 1
     && (sis.match(/FUERA de alcance/g) || []).length === 1, 'el prompt separa dentro y fuera de alcance');
   comprobar(!/RD\$0\b/.test(sis), 'el plan gratis no se anuncia como «RD$0»');
-  comprobar(/SIN COSTO/.test(sis), 'el plan gratis se anuncia como sin costo');
+  /* Depende del calendario: la promoción del Estándar terminó el
+     2026-11-30 y desde entonces la prueba fallaba en todas las ramas.
+     Se comprueba lo que toca según la base que lee el asistente. */
+  const hayGratis = require('./db').planes().some((p) => p.precio_vigente === 0);
+  comprobar(hayGratis ? /SIN COSTO/.test(sis) : !/SIN COSTO/.test(sis),
+    hayGratis ? 'el plan gratis se anuncia como sin costo' : 'sin promoción vigente, ningún plan se anuncia sin costo');
 
   /* Oleada 7: las funciones que ya existen en el sitio también tienen que
      estar en el contexto del asistente, con la ruta donde se usan. */

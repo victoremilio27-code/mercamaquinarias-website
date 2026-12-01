@@ -2515,7 +2515,7 @@ function pintarResumenPublicacionServidor(b) {
   const btn = $('#btnPublicar');
 
   const bloqueFiscal = $('#bloqueFiscalPublicar');
-  if (bloqueFiscal) bloqueFiscal.hidden = !(total > 0);
+  if (bloqueFiscal) bloqueFiscal.hidden = !(total > 0) || !window.cobroConRncActivo();
 
   TOTAL_PUBLICAR = total;
   const conTarjeta = total > 0 && METODOS_PAGO.includes('cardnet');

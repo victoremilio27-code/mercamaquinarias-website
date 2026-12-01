@@ -6,7 +6,7 @@
  *
  * POR QUÉ EXISTE
  *
- * Es el contrato de las tareas de Codex que vienen detrás (rutas de la
+ * Es el contrato de las tareas que vienen detrás (rutas de la
  * API e interfaz): si esto cambia, cambian ellas. Fija lo que no se ve
  * leyendo una ruta: los topes por archivo, por anuncio y total; que la
  * base rechaza una ruta con «..»; que un borrador no enseña sus
