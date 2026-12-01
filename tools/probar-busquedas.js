@@ -6,7 +6,7 @@
  *
  * POR QUÉ EXISTE
  *
- * Es el contrato que usan las tareas de Codex que vienen detrás (rutas,
+ * Es el contrato que usan las tareas que vienen detrás (rutas,
  * interfaz, correo y tarea diaria): si esto cambia, cambian ellas. Lo que
  * se fija aquí es lo que no se ve leyendo una ruta: que la base rechaza
  * JSON roto en las columnas que filtra el catálogo, que el enlace de baja

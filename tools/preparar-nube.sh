@@ -3,8 +3,7 @@
 #
 # Va como "script de preparación" del entorno en claude.ai/code. Allí la máquina
 # es Linux y está vacía: no tiene el CLAUDE.md global de Victor ni la memoria de
-# sesiones anteriores. Sirve igual como script de configuración del entorno de
-# Codex (chatgpt.com/codex), que también arranca vacío.
+# sesiones anteriores.
 #
 # Hasta el 2026-10-01 instalaba además GSD; se dejó de usar para gastar menos
 # tokens y se quitó de aquí.
