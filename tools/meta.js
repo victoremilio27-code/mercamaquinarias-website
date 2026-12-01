@@ -26,7 +26,7 @@
  */
 
 const db = require('./db');
-const { categoria } = require('../assets/taxonomia');
+const { categoria, nombreMarca, MARCAS } = require('../assets/taxonomia');
 
 const SITIO = (process.env.MERCA_SITIO || 'https://mercamaquinarias.com').replace(/\/+$/, '');
 
@@ -187,6 +187,22 @@ function deCategoria(id) {
   return { titulo, descripcion, imagen: IMAGEN_MARCA, url, tipo: 'website' };
 }
 
+/* Página por marca (2026-12): `equipos.html?marca=caterpillar` con su
+   título y descripción, para que «Caterpillar en venta RD» encuentre el
+   catálogo filtrado. Solo marcas del registro: un id inventado no gana
+   metadatos propios. */
+function deMarca(id) {
+  if (!Object.hasOwn(MARCAS, id) || id === 'otra') return null;
+  const nombre = nombreMarca(id);
+  return {
+    titulo: `${nombre} en venta en República Dominicana | MercaMaquinarias`,
+    descripcion: `Maquinaria y equipo ${nombre} en venta en República Dominicana: horas de uso, condición, precio y teléfono verificado del vendedor.`,
+    imagen: IMAGEN_MARCA,
+    url: `${SITIO}/equipos.html?marca=${encodeURIComponent(id)}`,
+    tipo: 'website',
+  };
+}
+
 function dePaginaFija(ruta) {
   const publica = ruta === '/index.html' ? '/' : ruta;
   if (!RUTAS_FIJAS.has(publica)) return null;
@@ -228,6 +244,9 @@ function para(ruta, consulta) {
     if (ruta === '/equipos.html'
       && [...consulta.keys()].length === 1
       && consulta.has('categoria')) return deCategoria(consulta.get('categoria'));
+    if (ruta === '/equipos.html'
+      && [...consulta.keys()].length === 1
+      && consulta.has('marca')) return deMarca(consulta.get('marca'));
     if (ruta === '/equipo.html' && consulta.get('id')) return delAnuncio(consulta.get('id'));
     if (ruta === '/dealer.html' && consulta.get('d')) return delDealer(consulta.get('d'));
   } catch (e) {
@@ -325,6 +344,20 @@ function sitemap() {
       frecuencia: 'weekly',
       fecha: a.actualizado || a.publicado || null,
     }));
+
+    /* Una página por marca y por categoría con inventario hoy: las que
+       no tienen equipos llevarían a una lista vacía. */
+    const cifras = db.estadisticas();
+    (cifras.marcas || []).filter((m) => Object.hasOwn(MARCAS, m.marca) && m.marca !== 'otra')
+      .forEach((m) => urls.push({
+        loc: `${SITIO}/equipos.html?marca=${encodeURIComponent(m.marca)}`,
+        prioridad: '0.7', frecuencia: 'daily', fecha: null,
+      }));
+    (cifras.categorias || []).filter((c) => categoria(c.categoria))
+      .forEach((c) => urls.push({
+        loc: `${SITIO}/equipos.html?categoria=${encodeURIComponent(c.categoria)}`,
+        prioridad: '0.7', frecuencia: 'daily', fecha: null,
+      }));
 
     (db.dealersPublicos() || []).forEach((d) => urls.push({
       loc: `${SITIO}/dealer.html?d=${encodeURIComponent(d.slug)}`,
