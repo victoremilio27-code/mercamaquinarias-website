@@ -66,8 +66,18 @@ const SERVICIOS = {
    cambiando `activo` a `true` y se despliega. */
 const ASISTENTE = { activo: false };
 
+/* Cobro con RNC (comprobante con crédito fiscal), apagado desde el
+   2026-12-01 por decisión de Victor: el comprobante con RNC ahora es un
+   e-CF y la facturación electrónica todavía da problemas en el país.
+   Apagado, nadie ve la opción de pedir comprobante con RNC (planes,
+   publicar, renovar) y el servidor rechaza el pago que la traiga: todos
+   pagan como consumidor final y reciben un recibo. Se enciende cambiando
+   `activo` a `true` cuando el e-CF funcione bien. */
+const COBRO_CON_RNC = { activo: false };
+
 if (typeof window !== 'undefined') {
   window.asistenteActivo = () => ASISTENTE.activo;
+  window.cobroConRncActivo = () => COBRO_CON_RNC.activo;
 }
 
 const seOfrece = (cual) => !!(SERVICIOS[cual] && SERVICIOS[cual].activo);
@@ -89,6 +99,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     SERVICIOS,
     ASISTENTE,
+    COBRO_CON_RNC,
     seOfrece,
     paginasApagadas,
     serviciosQueAdmitenSolicitud,

@@ -214,11 +214,11 @@ console.log('\n9. Sin avisos de secuencias: el e-CF se emite fuera del sitio');
 ok(typeof facturas.secuenciasBajas === 'undefined' && !require('./tareas').TAREAS.ncf,
   'no queda ni el cálculo de secuencias bajas ni la tarea diaria del aviso');
 {
-  const recibo = { tipo: 'recibo', ncf: null, fecha: '2026-12-02T15:00:00.000Z' };
-  const viejo = { tipo: 'recibo', ncf: null, fecha: '2026-11-20T15:00:00.000Z' };
-  ok(/e-CF/.test(facturas.legalDe(recibo)) && /no constituye comprobante fiscal/.test(facturas.legalDe(recibo)),
-    'el recibo nuevo dice que no es fiscal y que el e-CF se emite aparte');
-  ok(!/e-CF/.test(facturas.legalDe(viejo)), 'un recibo de antes del cambio conserva su leyenda al reimprimirse');
+  /* Con el cobro con RNC apagado el recibo no promete ningún e-CF: dice
+     que no es fiscal y a quién escribir si lo necesita. */
+  const recibo = facturas.legalDe({ tipo: 'recibo', ncf: null, fecha: '2026-12-02T15:00:00.000Z' });
+  ok(/no constituye comprobante fiscal/.test(recibo) && !/e-CF/.test(recibo) && /facturacion@/.test(recibo),
+    'el recibo dice que no es fiscal, no promete un e-CF y da el buzón de facturación');
 }
 
 console.log();

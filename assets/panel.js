@@ -1678,7 +1678,7 @@ async function montarPanel() {
           <span class="opcion__cuerpo"><b class="opcion__nombre">${esc(ROTULO_METODO[m] || m)}</b></span>
         </label>`).join('')
       : '';
-    $('#bloqueComprobanteRen').hidden = !cobra;
+    $('#bloqueComprobanteRen').hidden = !cobra || !window.cobroConRncActivo();
 
     // Casilla (D-12): solo existe si el servidor la ofrece, y nunca marcada.
     const caja = $('#renovarAutomatica');

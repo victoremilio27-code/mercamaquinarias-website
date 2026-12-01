@@ -88,20 +88,7 @@ const LEGALES = {
     + 'fiscal. Este documento tampoco lo es: no lleva Número de Comprobante Fiscal (NCF). '
     + 'No sustituye a la devolución del importe, que se tramita por separado.',
 };
-/* Desde el 2026-12-01 Inversiones XZT emite comprobantes fiscales
-   electrónicos (e-CF) con su propio sistema de facturación, fuera del
-   sitio. El recibo lo dice. Los recibos de antes conservan su leyenda al
-   reimprimirse: un duplicado tiene que decir lo mismo que el original. */
-const INICIO_ECF = '2026-12-01';
-const RECIBO_ECF = 'Este documento no constituye comprobante fiscal: es la constancia del pago '
-  + 'recibido y del servicio contratado. El comprobante fiscal electrónico (e-CF) de este pago lo '
-  + 'emite Inversiones XZT, S.R.L. por separado, desde su sistema de facturación electrónica. '
-  + 'Si no lo recibe, escríbanos a facturacion@mercamaquinarias.com.';
-const legalDe = (f) => {
-  if (anulacionDeRecibo(f)) return LEGALES.anulacion_recibo;
-  if (f.tipo === 'recibo' && String(f.fecha || '') >= INICIO_ECF) return RECIBO_ECF;
-  return LEGALES[f.tipo] || '';
-};
+const legalDe = (f) => (anulacionDeRecibo(f) ? LEGALES.anulacion_recibo : LEGALES[f.tipo]) || '';
 
 const CIERRE_LEGAL = 'Los servicios facturados corresponden a capacidad de publicación en la plataforma '
   + 'MercaMaquinarias y no son reembolsables una vez iniciada su vigencia, conforme a las Condiciones '

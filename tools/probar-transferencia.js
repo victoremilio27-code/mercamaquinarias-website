@@ -1245,6 +1245,17 @@ db.cargarSecuencia({
     });
     db.cargarSecuencia({ tipo: 'B01', nombre: 'Crédito fiscal', desde: 1, hasta: 50, vence: '2027-12-31', usaSitio: true });
 
+    /* Apagado (como está hoy en producción): ni un RNC válido cobra. */
+    const servicios = require('../assets/servicios.js');
+    let antesApagado = pagosTotales();
+    let rApagado = await comprar(conRnc('131279759'), quien);
+    ok(rApagado.codigo === 409 && /consumidor final/.test((rApagado.datos || {}).error || '') && pagosTotales() === antesApagado,
+      `con el cobro con RNC apagado, 409 sin pago: ${rApagado.codigo} ${(rApagado.datos || {}).error || ''}`);
+    rApagado = await comprar({ plan: 'destacado', cupo: 1, dias: 30 }, quien);
+    ok(rApagado.codigo === 202, `apagado, pagar sin RNC sigue funcionando: ${rApagado.codigo}`);
+    // Lo de abajo prueba la validación del día que se encienda.
+    servicios.COBRO_CON_RNC.activo = true;
+
     let antes = pagosTotales();
     let r = await comprar(conRnc('131279750'), quien);
     ok(r.codigo === 400 && /RNC|cédula/.test((r.datos || {}).error || '') && pagosTotales() === antes,
@@ -1272,6 +1283,7 @@ db.cargarSecuencia({
     ejecuta("UPDATE secuencias_ncf SET siguiente = 1, vence = '2026-01-01' WHERE tipo = 'B01'");
     r = await comprar(conRnc('131279759'), quien);
     ok(r.codigo === 202, `con la B01 vencida, también se acepta: ${r.codigo}`);
+    servicios.COBRO_CON_RNC.activo = false;
   }
 
   apagar();

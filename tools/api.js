@@ -3663,6 +3663,16 @@ function avisarTransferenciaPedida(ctx, { referencia, total, concepto }) {
  * quitó el 2026-12-01: el comprobante fiscal es ahora un e-CF aparte. */
 function clienteDeCompra(c, ctx) {
   if (!c.conRnc) return { cliente: { razonSocial: ctx.usuario.nombre, correo: ctx.usuario.correo } };
+  /* Apagado en assets/servicios.js: la pantalla ya no ofrece la opción, y
+     una petición hecha a mano tampoco cobra con RNC. Se dice antes de
+     anotar ningún pago. */
+  if (!servicios.COBRO_CON_RNC.activo) {
+    return {
+      codigo: 409,
+      error: 'Por ahora no emitimos comprobante con RNC. Puede pagar como consumidor final '
+        + `o escribirnos a ${correo.BUZONES.facturacion}.`,
+    };
+  }
   const rnc = facturas.documentoFiscal(c.rnc);
   if (!rnc) return { error: 'Revise el RNC (9 dígitos) o la cédula (11 dígitos): el número no es válido.' };
   /* Desde el 2026-12-01 el comprobante con RNC es un e-CF que se emite
