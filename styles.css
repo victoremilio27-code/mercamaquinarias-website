@@ -5415,3 +5415,12 @@ main > .envoltura > section.panel {
   .documentos-ficha__enlace { padding: 0; border: 0; }
   .documentos-ficha__datos { display: block; }
 }
+
+/* Escribir al vendedor desde la ficha (2026-12). */
+.mensaje-vendedor { margin-top: 12px; }
+.mensaje-vendedor > summary { list-style: none; cursor: pointer; justify-content: center; }
+.mensaje-vendedor > summary::-webkit-details-marker { display: none; }
+.mensaje-vendedor__form { display: grid; gap: 10px; margin-top: 12px; }
+.mensaje-vendedor__form small { font-weight: 400; color: var(--gris-acero); }
+.mensaje-vendedor__aviso { font-size: 13px; font-weight: 600; color: var(--verde); }
+.mensaje-vendedor__aviso--error { color: var(--texto-peligro); }

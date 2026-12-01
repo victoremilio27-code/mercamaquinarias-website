@@ -467,6 +467,46 @@ async function bloqueEditar() {
   comprobar(x.codigo === 401, `sin sesión: 401 (${x.codigo})`);
 }
 
+/* ── Escribir al vendedor desde la ficha (2026-12) ───────────
+   El mensaje le llega al anunciante por correo, con «responder a» el
+   comprador; la dirección del anunciante nunca sale. */
+async function bloqueMensaje() {
+  console.log('\nEscribir al vendedor');
+  const correoMod = require('./correo');
+  const real = correoMod.enviarMensajeAnunciante;
+  const enviados = [];
+  correoMod.enviarMensajeAnunciante = (m) => { enviados.push(m); return Promise.resolve({ entregado: true }); };
+  try {
+    const id = anuncio(S.vendedor.org, { modelo: 'CONMENSAJE', precio: 1200000 });
+    const ruta = `/api/anuncios/${id}/mensaje`;
+    const bueno = { nombre: 'Comprador Uno', correo: 'comprador@ejemplo.test', telefono: '8095551234',
+      mensaje: '¿Tiene el registro de mantenimiento?', ms_formulario: 9000 };
+
+    let x = await pedir({ metodo: 'POST', url: ruta, cuerpo: bueno, cabeceras: { 'cf-connecting-ip': '200.1.1.1' } });
+    const m = enviados[0];
+    comprobar(x.codigo === 201 && enviados.length === 1 && m.para === 'vendedor@ejemplo.test'
+      && m.de.correo === 'comprador@ejemplo.test', `llega al dueño con el correo del comprador (${x.codigo})`);
+    comprobar(!JSON.stringify(x.datos).includes('vendedor@ejemplo.test'), 'la respuesta no enseña el correo del vendedor');
+
+    x = await pedir({ metodo: 'POST', url: ruta, cuerpo: { ...bueno, correo: 'no-es-correo' }, cabeceras: { 'cf-connecting-ip': '200.1.1.2' } });
+    comprobar(x.codigo === 400 && enviados.length === 1, `sin correo válido: 400 (${x.codigo})`);
+    x = await pedir({ metodo: 'POST', url: ruta, cuerpo: { ...bueno, mensaje: 'hola' }, cabeceras: { 'cf-connecting-ip': '200.1.1.3' } });
+    comprobar(x.codigo === 400, `mensaje demasiado corto: 400 (${x.codigo})`);
+    x = await pedir({ metodo: 'POST', url: ruta, cuerpo: { ...bueno, sitio_web: 'spam.example' }, cabeceras: { 'cf-connecting-ip': '200.1.1.4' } });
+    comprobar(x.codigo === 201 && enviados.length === 1, 'la trampa contesta como si nada y no manda nada');
+    x = await pedir({ metodo: 'POST', url: '/api/anuncios/no-existe/mensaje', cuerpo: bueno, cabeceras: { 'cf-connecting-ip': '200.1.1.5' } });
+    comprobar(x.codigo === 404, `anuncio inexistente: 404 (${x.codigo})`);
+
+    let ultimo = 0;
+    for (let i = 0; i < 7; i++) {
+      ultimo = (await pedir({ metodo: 'POST', url: ruta, cuerpo: bueno, cabeceras: { 'cf-connecting-ip': '200.1.1.9' } })).codigo;
+    }
+    comprobar(ultimo === 429, `tope por conexión (${ultimo})`);
+  } finally {
+    correoMod.enviarMensajeAnunciante = real;
+  }
+}
+
 (async () => {
   console.log('\nMercaMaquinarias · comprobaciones del catálogo\n');
   sembrar();
@@ -477,6 +517,7 @@ async function bloqueEditar() {
   await bloquePortales();
   await bloqueVendido();
   await bloqueEditar();
+  await bloqueMensaje();
 
   console.log(`\n${bien} bien, ${mal} mal`);
   process.exit(mal ? 1 : 0);

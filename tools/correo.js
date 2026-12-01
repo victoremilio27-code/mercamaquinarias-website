@@ -1433,6 +1433,44 @@ function enviarDatosTransferencia({ para, nombre, referencia, total, concepto, d
 /* La transferencia anulada, al comprador, con el motivo. No hubo
    capacidad ni comprobante; si llegó a transferir, la devolución se hace en
    el banco y se coordina por correo con facturación. */
+/* Un comprador escribe al anunciante desde la ficha (2026-12). Sale de
+   nuestro buzón, con «responder a» el comprador: el anunciante contesta
+   directo y su propia dirección nunca se enseña en el sitio. */
+function enviarMensajeAnunciante({ para, nombreDueno, anuncio, de, mensaje }) {
+  const saludo = nombreDueno ? `Hola, ${nombreDueno}:` : 'Hola:';
+  const url = `${SITIO}/equipo.html?id=${encodeURIComponent(anuncio.id)}`;
+  const contacto = [de.nombre, de.correo, de.telefono].filter(Boolean).join(' · ');
+  return enviar({
+    para,
+    responderA: de.correo,
+    asunto: `Mensaje sobre ${anuncio.titulo} (#${anuncio.codigo}) · MercaMaquinarias`,
+    texto: [
+      saludo, '',
+      `Un comprador le escribió sobre su anuncio ${anuncio.titulo} (#${anuncio.codigo}):`, '',
+      mensaje, '',
+      `De: ${contacto}`,
+      'Responda a este correo para contestarle directamente.', '',
+      `Anuncio: ${url}`, '',
+      'Recuerde: no pida ni dé adelantos sin ver el equipo y sus documentos.',
+      'MercaMaquinarias',
+    ].join('\n'),
+    html: envoltura({
+      titulo: 'Un comprador le escribió',
+      saludo,
+      responderA: de.correo,
+      parrafos: [
+        `Un comprador le escribió sobre su anuncio <b style="color:${AZUL}">${esc(anuncio.titulo)}</b> (#${esc(anuncio.codigo)}).`,
+        'Responda a este correo para contestarle directamente.',
+      ],
+      extra: tarjeta(`
+        <div style="font-family:${TIPO};font-size:14.5px;line-height:1.6;color:${AZUL};white-space:pre-wrap">${esc(mensaje)}</div>
+        <div style="margin-top:12px;font-family:${TIPO};font-size:12.5px;color:${GRIS_CLARO}">${esc(contacto)}</div>`),
+      nota: 'No pida ni dé adelantos sin ver el equipo y sus documentos.',
+      accion: { texto: 'Ver el anuncio', url },
+    }),
+  });
+}
+
 function enviarTransferenciaAnulada({ para, nombre, referencia, motivo }) {
   const saludo = nombre ? `Hola, ${nombre}:` : 'Hola:';
   return enviar({
@@ -1855,7 +1893,7 @@ module.exports = {
   enviarAnuncioPublicado, asuntoRecordatorio, enviarRecordatorioVencimiento, enviarAnuncioVencido,
   enviarAlertaBusqueda,
   enviarComprobante, enviarContactoRecibido, enviarBienvenida,
-  enviarDatosTransferencia, enviarTransferenciaAnulada,
+  enviarDatosTransferencia, enviarTransferenciaAnulada, enviarMensajeAnunciante,
   avisarInternamente,
   // Verificación de teléfonos: el SMS va apagado tras MERCA_SMS.
   enviarCodigoContacto, textoSmsContacto, enviarSms, smsActivo, BANDEJA_SMS,

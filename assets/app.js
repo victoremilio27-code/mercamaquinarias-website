@@ -992,6 +992,51 @@ function pintarDocumentosFicha(contenedor, documentos, idAnuncio) {
    redactado: en este mercado la mayoría de los contactos entran por
    ahí, y obligar a copiar el número a mano pierde la mitad de esas
    conversaciones. */
+/* Escribir al vendedor (2026-12): el mensaje le llega por correo y él
+   contesta al del comprador. Va plegado para no empujar los teléfonos. */
+function mensajeVendedorHTML(e) {
+  return `<details class="mensaje-vendedor">
+    <summary class="btn btn--linea btn--bloque">Escribir al vendedor</summary>
+    <form class="mensaje-vendedor__form" id="formMensajeVendedor" data-anuncio="${esc(e.id)}" novalidate>
+      <label class="campo-v"><span>Su nombre *</span><input name="nombre" autocomplete="name" required maxlength="120"></label>
+      <label class="campo-v"><span>Su correo * <small>(el vendedor le responde ahí)</small></span>
+        <input name="correo" type="email" autocomplete="email" required maxlength="160"></label>
+      <label class="campo-v"><span>Teléfono (opcional)</span><input name="telefono" inputmode="tel" autocomplete="tel" maxlength="20"></label>
+      <label class="campo-v"><span>Mensaje *</span>
+        <textarea name="mensaje" rows="4" required maxlength="2000">Hola, me interesa ${esc(nombreEquipo(e))} (#${esc(codigoAnuncio(e.id))}). ¿Sigue disponible?</textarea></label>
+      <input class="visualmente-oculto" name="sitio_web" tabindex="-1" autocomplete="off" aria-hidden="true">
+      <button class="btn btn--ambar btn--bloque" type="submit">Enviar mensaje</button>
+      <p class="mensaje-vendedor__aviso" role="status" hidden></p>
+    </form>
+  </details>`;
+}
+
+function montarMensajeVendedor() {
+  const form = $('#formMensajeVendedor');
+  if (!form) return;
+  const abierto = Date.now();
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    const aviso = form.querySelector('.mensaje-vendedor__aviso');
+    const boton = form.querySelector('button[type="submit"]');
+    const cuerpo = Object.fromEntries(new FormData(form).entries());
+    cuerpo.ms_formulario = Date.now() - abierto;
+    boton.disabled = true;
+    try {
+      const r = await api(`/anuncios/${encodeURIComponent(form.dataset.anuncio)}/mensaje`, { metodo: 'POST', cuerpo });
+      aviso.textContent = (r && r.mensaje) || 'Mensaje enviado.';
+      aviso.hidden = false;
+      aviso.classList.remove('mensaje-vendedor__aviso--error');
+      form.querySelectorAll('input, textarea').forEach((c) => { c.disabled = true; });
+    } catch (e) {
+      boton.disabled = false;
+      aviso.textContent = e.message;
+      aviso.hidden = false;
+      aviso.classList.add('mensaje-vendedor__aviso--error');
+    }
+  });
+}
+
 function contactosHTML(e) {
   const validos = (e.telefonos || []).filter((t) => t && t.numero && t.verificado);
   if (!validos.length) {
@@ -1482,7 +1527,7 @@ async function montarDetalle() {
 
         ${e.vendido
           ? `<p class="acceso__aviso">Este equipo ya se vendió. Lo dejamos a la vista hasta el final de su publicación como referencia de precio. <a href="equipos.html?categoria=${encodeURIComponent(e.categoria)}">Ver equipos parecidos disponibles</a>.</p>`
-          : contactosHTML(e)}
+          : contactosHTML(e) + mensajeVendedorHTML(e)}
 
         <p class="detalle__dealer">${e.dealerSlug
           ? `Publicado por <a href="dealer.html?d=${encodeURIComponent(e.dealerSlug)}">${esc(e.dealer)}</a>`
@@ -1505,6 +1550,7 @@ async function montarDetalle() {
   // data-canal para que "llamar" y "WhatsApp" no se cuenten iguales.
   anotar(e.id, 'vista');
   montarAccionesFicha(e, cont);
+  montarMensajeVendedor();
   api(`/anuncios/${encodeURIComponent(e.id)}/documentos`, { silencioso: true }).then((respuesta) => {
     if (respuesta && Array.isArray(respuesta.documentos) && respuesta.documentos.length) {
       pintarDocumentosFicha($('#documentosFicha'), respuesta.documentos, e.id);

@@ -5686,6 +5686,42 @@ const editarDisponibilidad = conSesion(async (req, res, ctx, idAnuncio) => {
   return responder(res, 200, { anuncio: { id: idAnuncio, disponibilidad: c.disponibilidad } });
 });
 
+/* Escribir al vendedor desde la ficha (2026-12). Sin sesión, con tope
+   por conexión y la misma trampa que las solicitudes. El correo del
+   comprador es obligatorio: es por donde el anunciante le contesta. */
+const enviarMensajeAlVendedor = async (req, res, ctx, idAnuncio) => {
+  const c = await leerCuerpo(req);
+  if (!db.permitir(`mensaje:${claveDeOrigen(req)}`, 6, 60)) {
+    return fallo(res, 429, 'Demasiados mensajes desde esta conexión. Inténtelo más tarde.');
+  }
+  const a = db.anuncio(idAnuncio);
+  if (!a || a.estado !== 'activo') return fallo(res, 404, 'Ese anuncio no existe');
+  const respuesta = { mensaje: 'Mensaje enviado. El vendedor le responderá a su correo.' };
+  if (texto(c.sitio_web) || (typeof c.ms_formulario === 'number' && c.ms_formulario < 3000)) {
+    console.log('mensajes: descartado por trampa');
+    return responder(res, 201, respuesta);
+  }
+  const nombre = texto(c.nombre, 120);
+  if (!nombre || nombre.length < 3) return fallo(res, 400, 'Escriba su nombre');
+  const correoComprador = texto(c.correo, 160);
+  if (!correoValido(correoComprador)) return fallo(res, 400, 'Escriba un correo válido: el vendedor le responde ahí');
+  const telefono = String(c.telefono || '').replace(/\D/g, '');
+  if (telefono && telefono.length !== 10) return fallo(res, 400, 'Indique un teléfono de 10 dígitos o déjelo vacío');
+  const mensaje = texto(c.mensaje, 2000);
+  if (!mensaje || mensaje.length < 10) return fallo(res, 400, 'Escriba su pregunta (al menos 10 caracteres)');
+  const dueno = db.propietarioDe(a.organizacion_id);
+  if (!dueno || !dueno.correo) return fallo(res, 404, 'Ese anuncio no existe');
+  const titulo = [a.anio, taxonomia.nombreMarca(a.marca), a.modelo].filter(Boolean).join(' ');
+  sinEsperar(`mensaje al vendedor de ${idAnuncio}`, () => correo.enviarMensajeAnunciante({
+    para: dueno.correo,
+    nombreDueno: dueno.nombre,
+    anuncio: { id: a.id, titulo, codigo: String(a.id).slice(0, 8).toUpperCase() },
+    de: { nombre, correo: correoComprador, telefono: telefono || null },
+    mensaje,
+  }));
+  return responder(res, 201, respuesta);
+};
+
 /* Editar un anuncio publicado o pausado: solo los campos de
    `db.CAMPOS_EDITABLES`, validados con la misma función que al publicar
    para que no haya dos criterios de qué es un precio válido. */
@@ -6159,6 +6195,7 @@ const RUTAS = [
   ['PATCH', /^\/api\/anuncios\/([\w-]+)\/tren-motriz$/, editarTrenMotriz],
   ['PATCH', /^\/api\/anuncios\/([\w-]+)\/disponibilidad$/, editarDisponibilidad],
   ['PATCH', /^\/api\/anuncios\/([\w-]+)\/datos$/, editarDatosAnuncio],
+  ['POST',  /^\/api\/anuncios\/([\w-]+)\/mensaje$/, enviarMensajeAlVendedor],
   // Renovar el MISMO anuncio (05.3). Subruta: va antes que las genéricas de /api/anuncios/:id.
   ['POST', /^\/api\/anuncios\/([\w-]+)\/renovar$/, renovarAnuncio],
   ['PATCH', /^\/api\/anuncios\/([\w-]+)$/, cambiarEstado],
