@@ -9,7 +9,7 @@ tarea de la semana que toque y anotar en el Registro lo hecho, lo gastado y lo a
 - [ ] El sitio cobra: `/api/planes` devuelve `"metodosPago":["transferencia"]` (o tarjeta).
 - [ ] Hay al menos **15 equipos reales publicados** (un catálogo vacío quema el presupuesto de compradores).
 - [ ] Existen la página de Facebook y la cuenta de Instagram, y las cuentas publicitarias de Meta y Google.
-- [ ] El seguimiento de origen (§5) está en producción.
+- [x] El seguimiento de origen (§5) está hecho (PR #211): consola → «Origen de las cuentas».
 
 ## 1. Objetivo y presupuesto
 
@@ -106,7 +106,7 @@ mensaje; Victor envía desde su correo).
 
 | Semana | Tarea de Claude |
 |---|---|
-| 0 | Registro de origen en el sitio (con pruebas, PR, CI verde). Escribir las piezas del mes 1 y la lista de 30 dealers. Pedir accesos de §2. |
+| 0 | ~~Registro de origen en el sitio~~ (hecho, PR #211). Escribir las piezas del mes 1 y la lista de 30 dealers. Pedir accesos de §2. |
 | 1 | Crear campañas de vendedores y dealers en Meta (RD$800/día) y Google (RD$400/día). Correo a dealers. |
 | 2 | Primera revisión: apagar anuncios con CTR < 0.8 % tras 1,000 impresiones; duplicar el mejor. |
 | 3–4 | Mover presupuesto hacia lo que da publicaciones pagadas. Informe del mes 1 a Victor. |
