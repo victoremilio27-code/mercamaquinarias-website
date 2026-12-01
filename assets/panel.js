@@ -1506,10 +1506,11 @@ async function montarPanel() {
     // exacto de D-15 y un atajo para publicar otro equipo.
     if (estado === 'vendido' && !confirm(esParticular()
       ? '¿Marcar este equipo como vendido?\n\n'
-        + 'El anuncio deja de aparecer en el catálogo y queda en su historial con sus fotos, visitas y contactos.'
+        + 'El anuncio sigue a la vista con la franja «Vendido» y sin sus teléfonos hasta que termine su publicación, '
+        + 'y queda en su historial con sus fotos, visitas y contactos.'
       : '¿Marcar este equipo como vendido?\n\n'
-        + 'El anuncio deja de aparecer en el catálogo y libera capacidad '
-        + 'para publicar otro equipo sin volver a pagar.')) return;
+        + 'El anuncio sigue a la vista con la franja «Vendido» y sin sus teléfonos hasta que termine su publicación, '
+        + 'y libera capacidad para publicar otro equipo sin volver a pagar.')) return;
 
     btn.disabled = true;
     try {

@@ -194,7 +194,7 @@ function avisoHTML(e) {
   const ubicacion = [e.municipio, e.provincia].filter(Boolean).join(', ') || 'República Dominicana';
   return `<li class="aviso"><a href="equipo.html?id=${encodeURIComponent(e.id)}">
     <span class="aviso__foto">
-      ${e.destacado ? '<span class="marca-esq">Destacado</span>' : ''}
+      ${e.vendido ? '<span class="franja-vendido">Vendido</span>' : e.destacado ? '<span class="marca-esq">Destacado</span>' : ''}
       ${foto(e)}
       ${e.fotosTotal > 1 ? `<span class="aviso__fotos">${icono('i-camara')} ${e.fotosTotal}</span>` : ''}
     </span>
@@ -1441,7 +1441,7 @@ async function montarDetalle() {
     <div class="detalle">
       <div>
         <div class="detalle__foto">
-          ${e.destacado ? '<span class="marca-esq">Destacado</span>' : ''}
+          ${e.vendido ? '<span class="franja-vendido franja-vendido--grande">Vendido</span>' : e.destacado ? '<span class="marca-esq">Destacado</span>' : ''}
           ${foto(e, 'fantasma fantasma--xl')}
         </div>
         ${galeriaHTML(e)}
@@ -1480,7 +1480,9 @@ async function montarDetalle() {
              todavía no ha llamado. Sin campaña no se dibuja. -->
         <aside class="pub pub--ficha" id="pubFicha" aria-label="Publicidad" hidden></aside>
 
-        ${contactosHTML(e)}
+        ${e.vendido
+          ? `<p class="acceso__aviso">Este equipo ya se vendió. Lo dejamos a la vista hasta el final de su publicación como referencia de precio. <a href="equipos.html?categoria=${encodeURIComponent(e.categoria)}">Ver equipos parecidos disponibles</a>.</p>`
+          : contactosHTML(e)}
 
         <p class="detalle__dealer">${e.dealerSlug
           ? `Publicado por <a href="dealer.html?d=${encodeURIComponent(e.dealerSlug)}">${esc(e.dealer)}</a>`
@@ -2684,6 +2686,7 @@ function anuncioDeApi(a) {
     implementos: a.implementos,
     destacado: !!a.destacado_hasta && a.destacado_hasta > new Date().toISOString(),
     verificado: !!a.verificada,
+    vendido: a.estado === 'vendido',
     // Solo `GET /api/anuncios/:id` (la ficha) lo manda; en el listado
     // llega undefined y aquí se vuelve `false`, que es lo correcto: la
     // tarjeta del catálogo no pinta esta nota, solo la ficha (07-06).

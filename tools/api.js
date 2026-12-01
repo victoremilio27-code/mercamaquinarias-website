@@ -5758,14 +5758,18 @@ function verAnuncio(req, res, ctx, idAnuncio) {
      existe para quien no es su dueño. Mismo texto que un id inexistente,
      para no confirmar que hay algo ahí. */
   const esAdmin = !!ctx && !!ctx.usuario && ctx.usuario.esAdmin;
-  if (a.estado !== 'activo' && !esSuyo && !esAdmin) return fallo(res, 404, 'Ese anuncio no existe');
+  /* El vendido se sigue viendo, con su franja, hasta que vence su plazo
+     (mismo criterio que el catálogo, `filtrosCatalogo` en db.js). */
+  const vendidoVigente = a.estado === 'vendido' && !!a.vence && a.vence > db.ahora();
+  if (a.estado !== 'activo' && !vendidoVigente && !esSuyo && !esAdmin) return fallo(res, 404, 'Ese anuncio no existe');
   if (!esSuyo) {
     PRIVADOS_DEL_ANUNCIO.forEach((campo) => { delete a[campo]; });
     /* CONF-03: a quien no es el dueño, solo los teléfonos verificados.
        El filtro va aquí y no solo en el navegador: esconderlo con
        JavaScript deja el número a la vista de cualquiera que abra la
        respuesta en la consola, que es justo quien copia anuncios. */
-    a.telefonos = (a.telefonos || [])
+    // Vendido: ya no hay nada que vender, así que tampoco teléfonos.
+    a.telefonos = (a.estado === 'vendido' ? [] : (a.telefonos || []))
       .filter((t) => t.verificado)
       .map((t) => ({ numero: t.numero, tipo: t.tipo, nota: t.nota, verificado: true, via: t.via }));
   }

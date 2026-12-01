@@ -4929,7 +4929,10 @@ function filtrosCatalogo(f = {}) {
   // rechaza un parámetro con nombre que la sentencia no menciona, y
   // esta cláusula la comparten la consulta de conteo y la de página.
   // De paso deja fuera cualquier anuncio con fecha futura.
-  const donde = ["a.estado = 'activo'", 'a.publicado <= :ahora'];
+  /* Un vendido sigue a la vista, con su franja, hasta que vence lo que
+     se contrató (Victor, 2026-12-01): enseña que aquí se vende. Después
+     desaparece como cualquier anuncio vencido. */
+  const donde = ["(a.estado = 'activo' OR (a.estado = 'vendido' AND a.vence > :ahora))", 'a.publicado <= :ahora'];
   const p = {};
 
   const igual = (columna, clave, valor) => {
@@ -5091,11 +5094,12 @@ function buscarAnuncios(f = {}, opciones = {}) {
   // Solo claves propias: `ORDENES_SQL['constructor']` es una función
   // heredada de Object, se interpolaba en el ORDER BY y `?orden=toString`
   // tumbaba el catálogo público con un 500.
-  const orden = Object.hasOwn(ORDENES_SQL, f.orden || '')
-    ? ORDENES_SQL[f.orden] : ORDENES_SQL[ORDEN_POR_DEFECTO];
+  // Los vendidos, siempre al final: primero lo que se puede comprar.
+  const orden = `(a.estado = 'vendido') ASC, ${Object.hasOwn(ORDENES_SQL, f.orden || '')
+    ? ORDENES_SQL[f.orden] : ORDENES_SQL[ORDEN_POR_DEFECTO]}`;
 
   const sqlPagina = `
-    SELECT a.id, a.categoria, a.subcategoria, a.marca, a.modelo, a.anio, a.condicion,
+    SELECT a.id, a.estado, a.categoria, a.subcategoria, a.marca, a.modelo, a.anio, a.condicion,
            a.uso_valor, a.uso_unidad, a.precio, a.moneda, a.modalidad_precio,
            a.provincia, a.municipio, a.publicado, a.vence, a.destacado_hasta,
            a.disponibilidad, a.permuta, a.itbis_incluido,

@@ -403,6 +403,38 @@ async function bloquePortales() {
   comprobar(r.total === 0, 'video y dealer juntos se suman como condiciones');
 }
 
+/* ── Vendido con franja hasta el final del plazo (Victor, 2026-12-01) ──
+   Un equipo vendido sigue a la vista, al final de la lista y sin
+   teléfonos, hasta que vence lo que se contrató. Después desaparece. */
+async function bloqueVendido() {
+  console.log('\nVendido: visible con franja hasta su vencimiento');
+  const org = S.vendedor.org;
+  const vendido = anuncio(org, { modelo: 'VENDIDO', precio: 99000000 });
+  const vendidoVencido = anuncio(org, { modelo: 'VENDIDOVIEJO', precio: 99000000 });
+  db.cambiarEstadoAnuncio(vendido, org.id, 'vendido');
+  db.cambiarEstadoAnuncio(vendidoVencido, org.id, 'vendido');
+  db.abrir().prepare('UPDATE anuncios SET vence = ? WHERE id = ?').run('2020-01-01T00:00:00.000Z', vendidoVencido);
+
+  // Uno activo más barato en el mismo tramo, para ver el orden.
+  const activoCaro = anuncio(org, { modelo: 'ACTIVOCARO', precio: 98000000 });
+  let r = await catalogo('orden=precio-desc&precioMin=90000000');
+  const lista = ids(r);
+  comprobar(lista[0] === activoCaro, 'el activo va primero aunque sea más barato');
+  comprobar(lista.includes(vendido), 'el vendido con plazo vigente sale en el catálogo');
+  comprobar(lista[lista.length - 1] === vendido, 'y va al final aunque sea el más caro');
+  comprobar(!lista.includes(vendidoVencido), 'el vendido con el plazo cumplido no sale');
+  const fila = r.anuncios.find((a) => a.id === vendido);
+  comprobar(fila && fila.estado === 'vendido', 'el listado dice que está vendido');
+
+  let x = await pedir({ url: `/api/anuncios/${vendido}` });
+  comprobar(x.codigo === 200 && x.datos.anuncio.estado === 'vendido', `su ficha se ve (${x.codigo})`);
+  comprobar(x.codigo === 200 && x.datos.anuncio.telefonos.length === 0, 'sin teléfonos: ya no hay nada que vender');
+  x = await pedir({ url: `/api/anuncios/${vendidoVencido}` });
+  comprobar(x.codigo === 404, `la del plazo cumplido da 404 (${x.codigo})`);
+  x = await pedir({ url: `/api/anuncios/${vendido}`, cabeceras: S.comoVendedor });
+  comprobar(x.codigo === 200 && x.datos.anuncio.telefonos.length > 0, 'el dueño sigue viendo sus teléfonos');
+}
+
 (async () => {
   console.log('\nMercaMaquinarias · comprobaciones del catálogo\n');
   sembrar();
@@ -411,6 +443,7 @@ async function bloquePortales() {
   await bloqueCondiciones();
   await bloquePaginacion();
   await bloquePortales();
+  await bloqueVendido();
 
   console.log(`\n${bien} bien, ${mal} mal`);
   process.exit(mal ? 1 : 0);
