@@ -81,7 +81,7 @@
         <input type="hidden" name="orden" value="">
         <div class="campo campo--buscar">
           <label for="f-q">Buscar</label>
-          <input id="f-q" type="search" name="q" placeholder="Marca, modelo o provincia" autocomplete="off">
+          <input id="f-q" type="search" name="q" placeholder="Marca, modelo, provincia o código" autocomplete="off">
         </div>
         <div class="campo">
           <label for="f-cat">Categoría</label>
@@ -158,6 +158,22 @@
             <label class="casilla"><input type="checkbox" name="itbis" value="1"><span>Precio con ITBIS incluido</span></label>
           </div>
         </div>
+        <!-- Quién vende y si hay video: los dos filtros que más usan los
+             compradores en los portales de vehículos del país. -->
+        <div class="campo">
+          <label for="f-vendedor">Vendedor</label>
+          <select id="f-vendedor" name="vendedor">
+            <option value="">Dealers y particulares</option>
+            <option value="dealer">Solo dealers</option>
+            <option value="particular">Solo particulares</option>
+          </select>
+        </div>
+        <div class="campo" role="group" aria-labelledby="f-medios">
+          <span class="campo__rotulo" id="f-medios">Video</span>
+          <div class="casillas">
+            <label class="casilla"><input type="checkbox" name="video" value="1"><span>Solo anuncios con video</span></label>
+          </div>
+        </div>
 
         <div class="form__pie">
           <a class="btn btn--linea" href="equipos.html">Limpiar</a>
@@ -228,6 +244,7 @@
         <li><a href="legal.html#terminos">Términos y condiciones de uso</a></li>
         <li><a href="legal.html#privacidad">Política de privacidad</a></li>
         <li><a href="legal.html#anuncios">Política de publicación de anuncios</a></li>
+        <li><a href="consejos.html">Consejos para vender</a></li>
         <li><a href="contacto.html">Contacto</a></li>
       </ul>
     </div>

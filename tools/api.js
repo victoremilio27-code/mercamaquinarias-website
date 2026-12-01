@@ -5697,6 +5697,8 @@ function catalogo(req, res, ctx, consulta) {
     // Solo el valor exacto '1' activa: es lo que manda la casilla.
     permuta: v('permuta') === '1',
     itbis: v('itbis') === '1',
+    vendedor: v('vendedor'),
+    conVideo: v('video') === '1',
     orden: v('orden'),
     pagina: ids ? 1 : v('pagina'),
     porPagina: ids ? MAXIMO_IDS : v('porPagina'),

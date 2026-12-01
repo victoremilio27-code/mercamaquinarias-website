@@ -1192,6 +1192,10 @@ select:focus, .calc__campo input:focus, .rango input:focus { outline: none; bord
   line-height: 1.15;
   margin-top: 3px;
 }
+/* «Anuncio #380E012E», como en los portales de vehículos: el comprador
+   lo apunta o lo dicta por teléfono y lo busca después en el catálogo. */
+.detalle__codigo { margin: -10px 0 12px; font-size: 12.5px; color: var(--gris-acero); }
+.detalle__codigo .num { font-weight: 600; letter-spacing: .04em; color: inherit; user-select: all; }
 .detalle__ofertas { font-size: 12.5px; color: var(--verde); font-weight: 600; margin-top: 4px; }
 .detalle__dealer { margin-top: 12px; font-size: 12.5px; color: var(--gris-acero); }
 .detalle__dealer a { font-weight: 600; color: var(--ambar-texto); }
@@ -5359,6 +5363,7 @@ main > .envoltura > section.panel {
 
   .detalle__titulo { order: 1; margin: 0; font-size: 22pt; }
   .detalle__precio { order: 2; margin: 0; font-size: 19pt; }
+  .detalle__codigo { order: 2; margin: 0; }
   .detalle__sitio { order: 3; margin: 0; }
   .detalle__disponibilidad { order: 4; margin: 0; }
   .detalle__foto {

@@ -361,6 +361,48 @@ async function bloquePaginacion() {
   comprobar(r.codigo === 200 && r.datos.porPagina === 60, `por HTTP no se puede pedir (${r.datos && r.datos.porPagina})`);
 }
 
+/* ── Lo adaptado de los portales de vehículos (2026-12) ───────
+   Buscar por código, filtrar por tipo de vendedor y solo con video.
+   Se comprueba el criterio de cada uno y que un valor raro no filtre
+   (un catálogo vacío por un parámetro mal escrito parece una caída). */
+async function bloquePortales() {
+  console.log('\nBuscar por código, vendedor y video');
+  const todos = (await catalogo('')).total;
+
+  const codigo = S.dop500.slice(0, 8);
+  let r = await catalogo(`q=${codigo}`);
+  comprobar(r.total === 1 && ids(r)[0] === S.dop500, `el código ${codigo} encuentra su anuncio (total ${r.total})`);
+  r = await catalogo(`q=%23${codigo.toUpperCase()}`);
+  comprobar(r.total === 1 && ids(r)[0] === S.dop500, 'también con «#» delante y en mayúsculas');
+  r = await catalogo('q=zzzzzzzz');
+  comprobar(r.total === 0, 'una palabra de 8 letras que no es hexadecimal se busca como texto');
+  r = await catalogo('q=00000000');
+  comprobar(r.total === 0 || ids(r).every((x) => x.startsWith('00000000')), 'un código sin anuncio no devuelve otros');
+
+  const dealer = db.crearCuenta({
+    correo: 'dealer@ejemplo.test', clave: 'UnaClaveLargaYSegura9', nombre: 'Encargado',
+    telefono: '8095550001', tipo: 'dealer', empresa: 'Equipos de Prueba SRL', rnc: '131279759',
+  });
+  const orgDealer = db.organizacionDe(dealer.idUsuario);
+  S.deDealer = anuncio(orgDealer, { modelo: 'DEALER', precio: 3000000 });
+  S.conVideo = anuncio(S.vendedor.org, { modelo: 'VIDEO', precio: 1000000,
+    videos: [{ url: '/medios/videos/prueba.mp4', duracion: 20 }] });
+
+  r = await catalogo('vendedor=dealer');
+  comprobar(r.total === 1 && ids(r)[0] === S.deDealer, `«dealers» devuelve solo el del dealer (total ${r.total})`);
+  r = await catalogo('vendedor=particular');
+  comprobar(r.total === todos + 1 && !ids(r).includes(S.deDealer), `«particulares» deja fuera al dealer (total ${r.total})`);
+  r = await catalogo('vendedor=admin');
+  comprobar(r.total === todos + 2, 'un tipo de vendedor desconocido no filtra');
+
+  r = await catalogo('video=1');
+  comprobar(r.total === 1 && ids(r)[0] === S.conVideo, `«solo con video» devuelve el que lo tiene (total ${r.total})`);
+  r = await catalogo('video=si');
+  comprobar(r.total === todos + 2, '«video=si» no filtra');
+  r = await catalogo('video=1&vendedor=dealer');
+  comprobar(r.total === 0, 'video y dealer juntos se suman como condiciones');
+}
+
 (async () => {
   console.log('\nMercaMaquinarias · comprobaciones del catálogo\n');
   sembrar();
@@ -368,6 +410,7 @@ async function bloquePaginacion() {
   await bloqueDisponibilidad();
   await bloqueCondiciones();
   await bloquePaginacion();
+  await bloquePortales();
 
   console.log(`\n${bien} bien, ${mal} mal`);
   process.exit(mal ? 1 : 0);
