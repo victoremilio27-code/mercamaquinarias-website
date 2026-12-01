@@ -552,6 +552,10 @@ async function registro(req, res) {
     });
   }
 
+  /* De dónde llegó (plan de publicidad). Un origen raro se descarta en
+     `anotarOrigen` sin tocar el registro: medir no puede romper altas. */
+  if (c.origenWeb && typeof c.origenWeb === 'object') db.anotarOrigen(idOrg, c.origenWeb);
+
   // El expediente completo va al equipo que revisa. Se manda aquí y no
   // al verificar el correo porque `enviar` no lanza nunca: si el correo
   // falla, la solicitud sigue en la base y se ve en el panel.
@@ -2711,6 +2715,15 @@ const verAceptaciones = conAdmin((req, res, ctx, consulta) => {
     documento: legales.documento(doc) ? doc : null,
     aceptaciones: db.historialAceptaciones({ documento: legales.documento(doc) ? doc : null }),
   });
+});
+
+/* Origen de las cuentas y lo que pagaron, por fuente y campaña. Es la
+   medición del plan de publicidad (`.planning/PLAN-PUBLICIDAD.md` §5). */
+const verOrigenes = conAdmin((req, res, ctx, consulta) => {
+  const fecha = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null);
+  const desde = fecha(consulta?.get('desde'));
+  const hasta = fecha(consulta?.get('hasta'));
+  return responder(res, 200, { desde, hasta, origenes: db.resumenOrigenes({ desde, hasta }) });
 });
 
 /* Expediente completo, con el RNC. Es la única ruta que lo entrega, y
@@ -6169,6 +6182,7 @@ const RUTAS = [
 
   // Revisión de solicitudes. Todas exigen sesión con es_admin.
   ['GET',  /^\/api\/admin\/legales$/,                   verAceptaciones],
+  ['GET',  /^\/api\/admin\/origenes$/,                  verOrigenes],
   ['GET',  /^\/api\/admin\/facturas$/,                  listarFacturas],
   ['GET',  /^\/api\/admin\/facturas\.csv$/,             exportarFacturas],
   ['GET',  /^\/api\/admin\/lote-contador\/(\d{4}-\d{2})\.zip$/, descargarLoteContador],

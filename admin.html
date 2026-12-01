@@ -407,6 +407,25 @@
       <p class="revision__vacio" id="legalesVacio" hidden>Todavía nadie ha aceptado nada.</p>
     </section>
 
+    <!-- Origen de las cuentas: la medición del plan de publicidad
+         (.planning/PLAN-PUBLICIDAD.md §5). Cuentas, cuentas que pagaron,
+         cobros y dinero por fuente y campaña (utm_source / utm_campaign). -->
+    <section class="panel" aria-labelledby="t-origenes">
+      <div class="panel__cabeza">
+        <h2 class="panel__titulo panel__titulo--limpio" id="t-origenes"><em>Origen</em> de las cuentas</h2>
+      </div>
+      <div class="revision__filtros" id="filtrosOrigenes" role="tablist" aria-label="Periodo"></div>
+      <div class="tabla-envoltura">
+        <table class="tabla-legales">
+          <thead>
+            <tr><th>Fuente</th><th>Campaña</th><th>Cuentas</th><th>Pagaron</th><th>Cobros</th><th>Total</th></tr>
+          </thead>
+          <tbody id="listaOrigenes"></tbody>
+        </table>
+      </div>
+      <p class="revision__vacio" id="origenesVacio" hidden>Sin cuentas ni cobros en este periodo.</p>
+    </section>
+
     <!-- Bitácora de administración. Decisión de Victor del 2026-09-25:
          toda escritura hecha en nombre de otra organización queda
          registrada, para contestar un reclamo de un cliente empresa con

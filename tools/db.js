@@ -1501,6 +1501,17 @@ const MIGRACIONES = [
     `CREATE UNIQUE INDEX IF NOT EXISTS ux_facturas_pago_unica ON facturas (pago_id)
        WHERE pago_id IS NOT NULL AND tipo <> 'nota_credito'`,
   ]],
+
+  /* De dónde llegó cada cuenta (plan de publicidad, 2026-12). El primer
+     enlace con `utm_source` que abrió el visitante se guarda en su
+     navegador y viaja con el registro. Va en la organización porque es la
+     que paga: así la consola cuenta cuentas, cobros y dinero por campaña
+     sin píxeles de terceros. Columnas nuevas y nulas: las cuentas de antes
+     quedan como «directo». */
+  ['2026-12-origen-de-la-cuenta', [
+    'ALTER TABLE organizaciones ADD COLUMN origen_fuente TEXT',
+    'ALTER TABLE organizaciones ADD COLUMN origen_campana TEXT',
+  ]],
 ];
 
 /* Solo los nombres, para `tools/respaldo-antes-de-migrar.js` (#73), que
@@ -6711,6 +6722,46 @@ function aceptacionesDe(usuarioId) {
 /* El historial completo, para la vista de administración. Por usuario
    y por fecha: quien la consulta busca «quién aceptó esto» o «qué
    aceptó esta persona», y las dos preguntas se leen de esta lista. */
+/* ── Origen de las cuentas (plan de publicidad) ──────────── */
+
+/* Solo letras, números, punto, guion y guion bajo, y cortos: llegan de
+   una URL que cualquiera puede escribir y acaban en la consola. */
+const limpiarOrigen = (v) => {
+  const t = String(v == null ? '' : v).trim().toLowerCase().slice(0, 40);
+  return /^[\w.-]+$/.test(t) ? t : null;
+};
+
+/* Se anota una sola vez: el primer origen es el que trajo a la cuenta. */
+function anotarOrigen(idOrg, { fuente, campana } = {}) {
+  const f = limpiarOrigen(fuente);
+  if (!f) return false;
+  return abrir().prepare(`UPDATE organizaciones SET origen_fuente = ?, origen_campana = ?
+                          WHERE id = ? AND origen_fuente IS NULL`)
+    .run(f, limpiarOrigen(campana), idOrg).changes === 1;
+}
+
+/* Cuentas, cuentas que pagaron, cobros aprobados y dinero por fuente y
+   campaña, en un periodo (por la fecha de creación de la cuenta y de
+   confirmación del cobro). Lo que no trae origen sale como «directo». */
+function resumenOrigenes({ desde, hasta } = {}) {
+  const d = abrir();
+  const ini = desde || '0000-01-01';
+  const fin = hasta ? `${hasta}T23:59:59.999Z` : '9999-12-31';
+  return d.prepare(`
+    SELECT COALESCE(o.origen_fuente, 'directo') AS fuente,
+           COALESCE(o.origen_campana, '') AS campana,
+           COUNT(DISTINCT CASE WHEN o.creada BETWEEN :ini AND :fin THEN o.id END) AS cuentas,
+           COUNT(DISTINCT CASE WHEN p.id IS NOT NULL THEN o.id END) AS pagaron,
+           COUNT(p.id) AS cobros,
+           COALESCE(SUM(p.total), 0) AS total
+    FROM organizaciones o
+    LEFT JOIN pagos p ON p.organizacion_id = o.id AND p.estado = 'aprobado' AND p.total > 0
+         AND COALESCE(p.confirmado, p.creado) BETWEEN :ini AND :fin
+    GROUP BY 1, 2
+    HAVING cuentas > 0 OR cobros > 0
+    ORDER BY total DESC, cuentas DESC`).all({ ini, fin });
+}
+
 function historialAceptaciones({ documento, limite = 200 } = {}) {
   const d = abrir();
   const donde = documento ? 'WHERE a.documento = ?' : '';
@@ -7371,6 +7422,7 @@ const espacioDocumentos = () => {
 };
 
 module.exports = {
+  anotarOrigen, resumenOrigenes,
   /* FICHA-01: documentos del anuncio. #72: huella de los testigos. */
   TOPES_DOCUMENTOS, TIPOS_DOCUMENTO, motivoSinDocumento, agregarDocumento, documentosDe,
   documentoParaDescargar, borrarDocumento, espacioDocumentos, huellaTestigo,

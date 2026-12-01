@@ -2071,6 +2071,7 @@ async function montarHeroe() {
   });
 
   montarLegales();
+  montarOrigenes();
   montarFacturasAdmin();
 }
 
@@ -2410,6 +2411,48 @@ async function montarLegales() {
     });
     cargarLegales();
   });
+}
+
+/* ── Origen de las cuentas (plan de publicidad) ──────────── */
+const PERIODOS_ORIGEN = [
+  { id: '30', nombre: 'Últimos 30 días', dias: 30 },
+  { id: '90', nombre: 'Últimos 90 días', dias: 90 },
+  { id: 'todo', nombre: 'Todo', dias: null },
+];
+
+async function cargarOrigenes(dias) {
+  const desde = dias ? new Date(Date.now() - dias * 86400000).toISOString().slice(0, 10) : '';
+  const datos = await api(`/admin/origenes${desde ? `?desde=${desde}` : ''}`, { silencioso: true });
+  if (!datos) return;
+  const filas = datos.origenes || [];
+  $('#origenesVacio').hidden = filas.length > 0;
+  $('#listaOrigenes').innerHTML = filas.map((o) => `<tr>
+      <td>${esc(o.fuente)}</td>
+      <td>${esc(o.campana || '—')}</td>
+      <td class="num">${o.cuentas}</td>
+      <td class="num">${o.pagaron}</td>
+      <td class="num">${o.cobros}</td>
+      <td class="num">RD$${Number(o.total).toLocaleString('en-US')}</td>
+    </tr>`).join('');
+}
+
+function montarOrigenes() {
+  const filtros = $('#filtrosOrigenes');
+  if (!filtros) return;
+  filtros.innerHTML = PERIODOS_ORIGEN.map((p, i) => `<button type="button"
+      class="btn btn--chico ${i === 0 ? 'btn--ambar' : 'btn--linea'}" data-periodo="${p.id}"
+      role="tab" aria-selected="${i === 0}">${esc(p.nombre)}</button>`).join('');
+  filtros.addEventListener('click', (ev) => {
+    const boton = ev.target.closest('button[data-periodo]');
+    if (!boton) return;
+    [...filtros.children].forEach((b) => {
+      b.setAttribute('aria-selected', String(b === boton));
+      b.classList.toggle('btn--ambar', b === boton);
+      b.classList.toggle('btn--linea', b !== boton);
+    });
+    cargarOrigenes(PERIODOS_ORIGEN.find((p) => p.id === boton.dataset.periodo).dias);
+  });
+  cargarOrigenes(PERIODOS_ORIGEN[0].dias);
 }
 
 /* ── Bitácora de administración ─────────────────────────────

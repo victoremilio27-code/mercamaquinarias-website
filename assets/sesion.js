@@ -205,3 +205,31 @@ function montarEnlaceCuenta() {
 }
 
 document.addEventListener('DOMContentLoaded', montarEnlaceCuenta);
+
+/* De dónde llegó el visitante (plan de publicidad). El primer enlace con
+   `utm_source` se guarda 90 días en este navegador y viaja con el registro
+   (`origenWeb`); el servidor lo limpia. Sin píxeles de terceros. Si el
+   navegador no deja guardar, no pasa nada: se pierde una medición. */
+const CLAVE_ORIGEN = 'mm-origen';
+const DIAS_ORIGEN = 90;
+(function anotarOrigenVisita() {
+  try {
+    const q = new URLSearchParams(location.search);
+    const fuente = q.get('utm_source');
+    if (!fuente) return;
+    const previo = JSON.parse(localStorage.getItem(CLAVE_ORIGEN) || 'null');
+    if (previo && previo.hasta > Date.now()) return;
+    localStorage.setItem(CLAVE_ORIGEN, JSON.stringify({
+      fuente: fuente.slice(0, 40),
+      campana: (q.get('utm_campaign') || '').slice(0, 40),
+      hasta: Date.now() + DIAS_ORIGEN * 86400000,
+    }));
+  } catch (_) { /* sin almacenamiento: no se mide */ }
+}());
+
+function origenDeVisita() {
+  try {
+    const o = JSON.parse(localStorage.getItem(CLAVE_ORIGEN) || 'null');
+    return o && o.hasta > Date.now() ? { fuente: o.fuente, campana: o.campana } : null;
+  } catch (_) { return null; }
+}
