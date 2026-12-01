@@ -552,6 +552,10 @@ async function registro(req, res) {
     });
   }
 
+  /* De dónde llegó (plan de publicidad). Un origen raro se descarta en
+     `anotarOrigen` sin tocar el registro: medir no puede romper altas. */
+  if (c.origenWeb && typeof c.origenWeb === 'object') db.anotarOrigen(idOrg, c.origenWeb);
+
   // El expediente completo va al equipo que revisa. Se manda aquí y no
   // al verificar el correo porque `enviar` no lanza nunca: si el correo
   // falla, la solicitud sigue en la base y se ve en el panel.
@@ -2696,6 +2700,22 @@ const anularTransferencia = conAdminEnNombreDe('pago.transferencia_anulada', asy
   return responder(res, 200, { pago: pagoPublico(r.pago), motivo });
 });
 
+/* El cliente cancela su propia transferencia pedida y no pagada (Victor,
+   2026-12-01). Mismo efecto que la anulación de la consola: el pago pasa
+   a rechazado, no se activa nada y el borrador vuelve a poder borrarse.
+   Sin correo: lo pidió él mismo. */
+const cancelarMiTransferencia = conSesion((req, res, ctx, idPago) => {
+  const pago = db.pagoPorId(idPago);
+  if (!pago || !ctx.organizacion || pago.organizacion_id !== ctx.organizacion.id) {
+    return fallo(res, 404, 'Ese pago no existe');
+  }
+  if (pago.procesador !== 'transferencia') return fallo(res, 409, SOLO_TRANSFERENCIAS);
+  if (pago.estado !== 'pendiente') return fallo(res, 409, `Ese pago ya está ${pago.estado}.`);
+  const hecho = pagos.rechazarPago(idPago, { motivo: 'Cancelado por el cliente' });
+  if (!hecho.cambiado) return fallo(res, 409, `Ese pago ya está ${hecho.pago.estado}.`);
+  return responder(res, 200, { pago: pagoPublico(hecho.pago) });
+});
+
 /* Quién aceptó qué condiciones y cuándo.
  *
  * Es la respuesta a «demuestre que esta persona aceptó esto», y por eso
@@ -2711,6 +2731,15 @@ const verAceptaciones = conAdmin((req, res, ctx, consulta) => {
     documento: legales.documento(doc) ? doc : null,
     aceptaciones: db.historialAceptaciones({ documento: legales.documento(doc) ? doc : null }),
   });
+});
+
+/* Origen de las cuentas y lo que pagaron, por fuente y campaña. Es la
+   medición del plan de publicidad (`.planning/PLAN-PUBLICIDAD.md` §5). */
+const verOrigenes = conAdmin((req, res, ctx, consulta) => {
+  const fecha = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(v || '') ? v : null);
+  const desde = fecha(consulta?.get('desde'));
+  const hasta = fecha(consulta?.get('hasta'));
+  return responder(res, 200, { desde, hasta, origenes: db.resumenOrigenes({ desde, hasta }) });
 });
 
 /* Expediente completo, con el RNC. Es la única ruta que lo entrega, y
@@ -5657,6 +5686,70 @@ const editarDisponibilidad = conSesion(async (req, res, ctx, idAnuncio) => {
   return responder(res, 200, { anuncio: { id: idAnuncio, disponibilidad: c.disponibilidad } });
 });
 
+/* Escribir al vendedor desde la ficha (2026-12). Sin sesión, con tope
+   por conexión y la misma trampa que las solicitudes. El correo del
+   comprador es obligatorio: es por donde el anunciante le contesta. */
+const enviarMensajeAlVendedor = async (req, res, ctx, idAnuncio) => {
+  const c = await leerCuerpo(req);
+  if (!db.permitir(`mensaje:${claveDeOrigen(req)}`, 6, 60)) {
+    return fallo(res, 429, 'Demasiados mensajes desde esta conexión. Inténtelo más tarde.');
+  }
+  const a = db.anuncio(idAnuncio);
+  if (!a || a.estado !== 'activo') return fallo(res, 404, 'Ese anuncio no existe');
+  const respuesta = { mensaje: 'Mensaje enviado. El vendedor le responderá a su correo.' };
+  if (texto(c.sitio_web) || (typeof c.ms_formulario === 'number' && c.ms_formulario < 3000)) {
+    console.log('mensajes: descartado por trampa');
+    return responder(res, 201, respuesta);
+  }
+  const nombre = texto(c.nombre, 120);
+  if (!nombre || nombre.length < 3) return fallo(res, 400, 'Escriba su nombre');
+  const correoComprador = texto(c.correo, 160);
+  if (!correoValido(correoComprador)) return fallo(res, 400, 'Escriba un correo válido: el vendedor le responde ahí');
+  /* Sin campo de teléfono: ningún correo del sitio lleva un número (lo
+     vigila correo.prueba.js). Si el comprador quiere, lo escribe en el
+     mensaje; es decisión suya. */
+  const mensaje = texto(c.mensaje, 2000);
+  if (!mensaje || mensaje.length < 10) return fallo(res, 400, 'Escriba su pregunta (al menos 10 caracteres)');
+  const dueno = db.propietarioDe(a.organizacion_id);
+  if (!dueno || !dueno.correo) return fallo(res, 404, 'Ese anuncio no existe');
+  const titulo = [a.anio, taxonomia.nombreMarca(a.marca), a.modelo].filter(Boolean).join(' ');
+  sinEsperar(`mensaje al vendedor de ${idAnuncio}`, () => correo.enviarMensajeAnunciante({
+    para: dueno.correo,
+    nombreDueno: dueno.nombre,
+    anuncio: { id: a.id, titulo, codigo: String(a.id).slice(0, 8).toUpperCase() },
+    de: { nombre, correo: correoComprador },
+    mensaje,
+  }));
+  return responder(res, 201, respuesta);
+};
+
+/* Editar un anuncio publicado o pausado: solo los campos de
+   `db.CAMPOS_EDITABLES`, validados con la misma función que al publicar
+   para que no haya dos criterios de qué es un precio válido. */
+const editarDatosAnuncio = conSesion(async (req, res, ctx, idAnuncio) => {
+  const c = await leerCuerpo(req);
+  const a = db.anuncio(idAnuncio);
+  if (!a || !ctx.organizacion || a.organizacion_id !== ctx.organizacion.id) {
+    return fallo(res, 404, 'Ese anuncio no es suyo o no existe');
+  }
+  if (!['activo', 'pausado'].includes(a.estado)) {
+    return fallo(res, 409, 'Solo se editan los anuncios publicados o pausados.');
+  }
+  const soloEditables = Object.fromEntries(Object.keys(db.CAMPOS_EDITABLES)
+    .filter((k) => Object.hasOwn(c, k)).map((k) => [k, c[k]]));
+  if (!Object.keys(soloEditables).length) return fallo(res, 400, 'No hay nada que cambiar');
+  // El precio no se puede dejar vacío en un anuncio publicado.
+  if (Object.hasOwn(soloEditables, 'precio') && String(soloEditables.precio ?? '').trim() === '') {
+    return fallo(res, 400, 'El precio debe estar entre 1 y 10,000,000,000');
+  }
+  const v = validarCamposAnuncio(soloEditables, { fotos_maximas: 0, videos_maximos: 0 }, { completo: false, actual: a });
+  if (v.error) return fallo(res, 400, v.error);
+  const datos = Object.fromEntries(Object.keys(db.CAMPOS_EDITABLES)
+    .filter((k) => Object.hasOwn(v.datos, k)).map((k) => [k, v.datos[k]]));
+  if (!db.editarAnuncio(idAnuncio, ctx.organizacion.id, datos)) return fallo(res, 404, 'Ese anuncio no es suyo o no existe');
+  return responder(res, 200, { anuncio: db.anuncio(idAnuncio) });
+});
+
 /* Catálogo. Busca, filtra, ordena y pagina en el servidor: el
    navegador ya no recibe el inventario entero para cribarlo, que era
    lo que iba a romperse al llegar a los miles de anuncios. */
@@ -5758,14 +5851,18 @@ function verAnuncio(req, res, ctx, idAnuncio) {
      existe para quien no es su dueño. Mismo texto que un id inexistente,
      para no confirmar que hay algo ahí. */
   const esAdmin = !!ctx && !!ctx.usuario && ctx.usuario.esAdmin;
-  if (a.estado !== 'activo' && !esSuyo && !esAdmin) return fallo(res, 404, 'Ese anuncio no existe');
+  /* El vendido se sigue viendo, con su franja, hasta que vence su plazo
+     (mismo criterio que el catálogo, `filtrosCatalogo` en db.js). */
+  const vendidoVigente = a.estado === 'vendido' && !!a.vence && a.vence > db.ahora();
+  if (a.estado !== 'activo' && !vendidoVigente && !esSuyo && !esAdmin) return fallo(res, 404, 'Ese anuncio no existe');
   if (!esSuyo) {
     PRIVADOS_DEL_ANUNCIO.forEach((campo) => { delete a[campo]; });
     /* CONF-03: a quien no es el dueño, solo los teléfonos verificados.
        El filtro va aquí y no solo en el navegador: esconderlo con
        JavaScript deja el número a la vista de cualquiera que abra la
        respuesta en la consola, que es justo quien copia anuncios. */
-    a.telefonos = (a.telefonos || [])
+    // Vendido: ya no hay nada que vender, así que tampoco teléfonos.
+    a.telefonos = (a.estado === 'vendido' ? [] : (a.telefonos || []))
       .filter((t) => t.verificado)
       .map((t) => ({ numero: t.numero, tipo: t.tipo, nota: t.nota, verificado: true, via: t.via }));
   }
@@ -6098,6 +6195,8 @@ const RUTAS = [
   ['PATCH', /^\/api\/anuncios\/([\w-]+)\/plan$/, cambiarPlanDeAnuncio],
   ['PATCH', /^\/api\/anuncios\/([\w-]+)\/tren-motriz$/, editarTrenMotriz],
   ['PATCH', /^\/api\/anuncios\/([\w-]+)\/disponibilidad$/, editarDisponibilidad],
+  ['PATCH', /^\/api\/anuncios\/([\w-]+)\/datos$/, editarDatosAnuncio],
+  ['POST',  /^\/api\/anuncios\/([\w-]+)\/mensaje$/, enviarMensajeAlVendedor],
   // Renovar el MISMO anuncio (05.3). Subruta: va antes que las genéricas de /api/anuncios/:id.
   ['POST', /^\/api\/anuncios\/([\w-]+)\/renovar$/, renovarAnuncio],
   ['PATCH', /^\/api\/anuncios\/([\w-]+)$/, cambiarEstado],
@@ -6120,6 +6219,7 @@ const RUTAS = [
      fuera el id de un pago. */
   ['POST',   /^\/api\/pagos\/cardnet\/notificacion$/,    notificacionCardnet],
   ['POST',   /^\/api\/pagos\/([\w-]+)\/confirmar$/,      confirmarPagoConTarjeta],
+  ['POST',   /^\/api\/pagos\/([\w-]+)\/cancelar$/,       cancelarMiTransferencia],
   ['GET',    /^\/api\/pagos\/([\w-]+)$/,                 verPago],
   ['GET',    /^\/api\/metodos-pago$/,                    misMetodosPago],
   ['POST',   /^\/api\/metodos-pago\/([\w-]+)\/activar$/, activarMetodoPagoRuta],
@@ -6165,6 +6265,7 @@ const RUTAS = [
 
   // Revisión de solicitudes. Todas exigen sesión con es_admin.
   ['GET',  /^\/api\/admin\/legales$/,                   verAceptaciones],
+  ['GET',  /^\/api\/admin\/origenes$/,                  verOrigenes],
   ['GET',  /^\/api\/admin\/facturas$/,                  listarFacturas],
   ['GET',  /^\/api\/admin\/facturas\.csv$/,             exportarFacturas],
   ['GET',  /^\/api\/admin\/lote-contador\/(\d{4}-\d{2})\.zip$/, descargarLoteContador],

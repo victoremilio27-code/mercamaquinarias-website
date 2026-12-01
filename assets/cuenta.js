@@ -480,6 +480,7 @@ function montarCuenta() {
       nombre: el('new-nombre').value.trim(),
       telefono: el('new-telefono').value.trim(),
       tipo: dealer ? 'dealer' : 'particular',
+      origenWeb: origenDeVisita() || undefined,
       /* Qué versión se acepta, no un simple «sí». Lo que se guarda es
          el par documento+versión, y tiene que salir de la misma lista
          que lee el servidor. */

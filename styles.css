@@ -460,6 +460,29 @@ select:focus, .calc__campo input:focus, .rango input:focus { outline: none; bord
   border-bottom-left-radius: 5px;
 }
 
+/* «Vendido»: franja en diagonal sobre la foto (Victor, 2026-12-01). El
+   anuncio sigue a la vista hasta que vence su plazo y la franja deja claro
+   desde la rejilla que ya no se puede comprar. */
+.franja-vendido {
+  position: absolute;
+  top: 14px; right: -34px;
+  z-index: 2;
+  width: 140px;
+  padding: 4px 0;
+  transform: rotate(35deg);
+  background: #B42318;
+  color: #FFFFFF;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-align: center;
+  text-transform: uppercase;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .25);
+  pointer-events: none;
+}
+.franja-vendido--grande { top: 26px; right: -48px; width: 220px; padding: 7px 0; font-size: 15px; }
+.aviso__foto, .detalle__foto { overflow: hidden; }
+
 .datos-linea {
   display: flex;
   flex-wrap: wrap;
@@ -3806,6 +3829,8 @@ main { position: relative; }
 .tren-edita__pie { display: flex; align-items: center; gap: 10px; }
 .tren-edita__aviso { font-size: 12px; font-weight: 600; color: var(--verde); }
 .tren-edita__aviso--error { color: var(--texto-peligro); }
+.tren-edita__ancho { grid-column: 1 / -1; }
+.tren-edita textarea { width: 100%; resize: vertical; font: inherit; }
 
 /* Un camión sin motor declarado se señala: en un cabezote es lo
    primero que pregunta el comprador. */
@@ -5390,3 +5415,12 @@ main > .envoltura > section.panel {
   .documentos-ficha__enlace { padding: 0; border: 0; }
   .documentos-ficha__datos { display: block; }
 }
+
+/* Escribir al vendedor desde la ficha (2026-12). */
+.mensaje-vendedor { margin-top: 12px; }
+.mensaje-vendedor > summary { list-style: none; cursor: pointer; justify-content: center; }
+.mensaje-vendedor > summary::-webkit-details-marker { display: none; }
+.mensaje-vendedor__form { display: grid; gap: 10px; margin-top: 12px; }
+.mensaje-vendedor__form small { font-weight: 400; color: var(--gris-acero); }
+.mensaje-vendedor__aviso { font-size: 13px; font-weight: 600; color: var(--verde); }
+.mensaje-vendedor__aviso--error { color: var(--texto-peligro); }

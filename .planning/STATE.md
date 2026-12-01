@@ -39,8 +39,16 @@ sigue pausada y ya no tiene sentido (era el ciclo con Codex): Victor decide si s
 **BLOQUEANTE (solo Victor):** producción sigue con `"metodosPago": []`: nadie puede pagar ni publicar.
 Arreglo en `deploy/README.md` §10b (cinco `MERCA_TRANSFERENCIA_*`).
 
-**Siguiente para Claude:** registro de origen (UTM) de `PLAN-PUBLICIDAD.md` §5, y después ejecutar el plan
-semana a semana cuando se cumpla su §0.
+**Segunda tanda del 2026-12-01 (PR #211), todo aprobado por Victor:** cobro con RNC apagado tras el
+interruptor `COBRO_CON_RNC` de `assets/servicios.js` (fusionado en #210; se enciende cuando el e-CF funcione),
+vendido con franja hasta que vence lo contratado, registro del origen de las cuentas (migración
+`2026-12-origen-de-la-cuenta`) con su tabla en la consola, editar anuncios publicados (precio, negociable,
+descripción, condición, uso), cancelar transferencias y caducidad a los 7 días (tarea `caducar-transferencias`),
+escribir al vendedor desde la ficha, atajo de marca y modelo al publicar y páginas por marca en el sitemap.
+
+**Siguiente para Claude:** ejecutar `PLAN-PUBLICIDAD.md` semana a semana cuando se cumpla su §0 (el registro de
+origen de §5 ya está hecho). Ideas que quedaron fuera: editar las fotos de un anuncio publicado y conectar el
+sitio a un proveedor de e-CF cuando la facturación electrónica funcione.
 
 ## Notas de la sesión del 2026-10-10
 

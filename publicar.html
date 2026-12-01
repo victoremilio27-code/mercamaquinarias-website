@@ -113,6 +113,16 @@
           <h2 class="panel__titulo" id="t-p1"><em>Ficha</em> técnica del equipo</h2>
           <p class="panel__texto">Los datos técnicos determinan en qué búsquedas aparece el anuncio. Complete todo lo que aplique: las fichas incompletas reciben menos contactos calificados.</p>
 
+          <!-- Atajo (2026-12, como el autocompletar de los portales de
+               vehículos): escribir «Caterpillar 320» llena categoría,
+               tipo, marca y modelo de una vez. Los selectores de abajo
+               siguen ahí para quien prefiera elegir paso a paso. -->
+          <label class="campo-v atajo-equipo"><span>Atajo: escriba la marca y el modelo</span>
+            <input type="search" id="e-atajo" list="e-atajo-lista" placeholder="Ej. Caterpillar 320, Bobcat S650, Mack Granite" autocomplete="off">
+            <datalist id="e-atajo-lista"></datalist>
+            <small class="campo-v__ayuda" id="e-atajo-ayuda">Elija una sugerencia y rellenamos los cuatro primeros campos.</small>
+          </label>
+
           <div class="campos">
             <label class="campo-v"><span>Categoría *</span>
               <select id="e-categoria" data-categorias><option value="">Elija una categoría</option></select>

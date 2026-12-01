@@ -563,6 +563,24 @@ seccion('10. Registro con celular');
   const u = db.usuarioPorCorreo('reg-10c@ejemplo.test');
   comprobar(u && u.telefono === '8295550101' && u.telefono_verificado === null, 'queda en 10 dígitos y sin verificar');
 
+  /* Origen de la cuenta (plan de publicidad): se guarda limpio, una vez,
+     y lo raro se descarta sin impedir el registro. */
+  r = await post('/api/cuenta/registro', datosRegistro('reg-10o@ejemplo.test',
+    { telefono: '8295550111', origenWeb: { fuente: 'Meta', campana: 'vendedores-dic' } }), como(null));
+  const oo = db.organizacionDe(db.usuarioPorCorreo('reg-10o@ejemplo.test').id);
+  comprobar(r.codigo === 201 && oo.origen_fuente === 'meta' && oo.origen_campana === 'vendedores-dic',
+    `el origen se guarda en minúsculas (${oo.origen_fuente}/${oo.origen_campana})`);
+  comprobar(db.anotarOrigen(oo.id, { fuente: 'google' }) === false && db.organizacionDe(db.usuarioPorCorreo('reg-10o@ejemplo.test').id).origen_fuente === 'meta',
+    'el primer origen no se pisa');
+  r = await post('/api/cuenta/registro', datosRegistro('reg-10p@ejemplo.test',
+    { telefono: '8295550112', origenWeb: { fuente: '<script>', campana: 'x' } }), como(null));
+  const op = db.organizacionDe(db.usuarioPorCorreo('reg-10p@ejemplo.test').id);
+  comprobar(r.codigo === 201 && op.origen_fuente == null, 'un origen con caracteres raros se descarta y la cuenta se crea igual');
+  const fila = db.resumenOrigenes().find((x) => x.fuente === 'meta' && x.campana === 'vendedores-dic');
+  comprobar(!!fila && fila.cuentas === 1 && fila.cobros === 0, 'el resumen cuenta la cuenta por fuente y campaña');
+  r = await obtener('/api/admin/origenes', como(null));
+  comprobar(r.codigo === 401 || r.codigo === 403, `la consola de origen exige administrador (${r.codigo})`);
+
   const dealer = (correoCuenta, extra) => datosRegistro(correoCuenta, {
     tipo: 'dealer', empresa: 'Empresa de Prueba', rnc: String(133000000 + (++contador)),
     direccion: 'Calle Principal No. 10', provincia: 'santo-domingo', encargado: 'Encargado Uno',

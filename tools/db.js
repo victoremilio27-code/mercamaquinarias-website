@@ -1501,6 +1501,17 @@ const MIGRACIONES = [
     `CREATE UNIQUE INDEX IF NOT EXISTS ux_facturas_pago_unica ON facturas (pago_id)
        WHERE pago_id IS NOT NULL AND tipo <> 'nota_credito'`,
   ]],
+
+  /* De dónde llegó cada cuenta (plan de publicidad, 2026-12). El primer
+     enlace con `utm_source` que abrió el visitante se guarda en su
+     navegador y viaja con el registro. Va en la organización porque es la
+     que paga: así la consola cuenta cuentas, cobros y dinero por campaña
+     sin píxeles de terceros. Columnas nuevas y nulas: las cuentas de antes
+     quedan como «directo». */
+  ['2026-12-origen-de-la-cuenta', [
+    'ALTER TABLE organizaciones ADD COLUMN origen_fuente TEXT',
+    'ALTER TABLE organizaciones ADD COLUMN origen_campana TEXT',
+  ]],
 ];
 
 /* Solo los nombres, para `tools/respaldo-antes-de-migrar.js` (#73), que
@@ -3978,6 +3989,15 @@ function pagosPendientesDe(idOrg) {
     });
 }
 
+/* Transferencias pedidas hace más de N días que nunca llegaron (Victor,
+   2026-12-01: caducan solas a los 7). Solo transferencias: un cobro con
+   tarjeta lo resuelve la pasarela o su conciliación. */
+const transferenciasCaducadas = (dias = 7) =>
+  abrir().prepare(`SELECT id, referencia, organizacion_id, intencion FROM pagos
+                   WHERE procesador = 'transferencia' AND estado = 'pendiente' AND creado < ?
+                   ORDER BY creado`)
+    .all(new Date(Date.now() - dias * 86400000).toISOString());
+
 const ESTADOS_CONSOLA = ['pendiente', 'aprobado', 'rechazado'];
 
 /* Las transferencias para la consola. Solo `procesador = 'transferencia'`:
@@ -4929,7 +4949,10 @@ function filtrosCatalogo(f = {}) {
   // rechaza un parámetro con nombre que la sentencia no menciona, y
   // esta cláusula la comparten la consulta de conteo y la de página.
   // De paso deja fuera cualquier anuncio con fecha futura.
-  const donde = ["a.estado = 'activo'", 'a.publicado <= :ahora'];
+  /* Un vendido sigue a la vista, con su franja, hasta que vence lo que
+     se contrató (Victor, 2026-12-01): enseña que aquí se vende. Después
+     desaparece como cualquier anuncio vencido. */
+  const donde = ["(a.estado = 'activo' OR (a.estado = 'vendido' AND a.vence > :ahora))", 'a.publicado <= :ahora'];
   const p = {};
 
   const igual = (columna, clave, valor) => {
@@ -5091,11 +5114,12 @@ function buscarAnuncios(f = {}, opciones = {}) {
   // Solo claves propias: `ORDENES_SQL['constructor']` es una función
   // heredada de Object, se interpolaba en el ORDER BY y `?orden=toString`
   // tumbaba el catálogo público con un 500.
-  const orden = Object.hasOwn(ORDENES_SQL, f.orden || '')
-    ? ORDENES_SQL[f.orden] : ORDENES_SQL[ORDEN_POR_DEFECTO];
+  // Los vendidos, siempre al final: primero lo que se puede comprar.
+  const orden = `(a.estado = 'vendido') ASC, ${Object.hasOwn(ORDENES_SQL, f.orden || '')
+    ? ORDENES_SQL[f.orden] : ORDENES_SQL[ORDEN_POR_DEFECTO]}`;
 
   const sqlPagina = `
-    SELECT a.id, a.categoria, a.subcategoria, a.marca, a.modelo, a.anio, a.condicion,
+    SELECT a.id, a.estado, a.categoria, a.subcategoria, a.marca, a.modelo, a.anio, a.condicion,
            a.uso_valor, a.uso_unidad, a.precio, a.moneda, a.modalidad_precio,
            a.provincia, a.municipio, a.publicado, a.vence, a.destacado_hasta,
            a.disponibilidad, a.permuta, a.itbis_incluido,
@@ -5177,6 +5201,8 @@ function anunciosDeOrganizacion(idOrg) {
     SELECT a.id, a.marca, a.modelo, a.anio, a.categoria, a.subcategoria,
            a.estado, a.precio, a.moneda,
            a.modalidad_precio, a.provincia, a.publicado, a.vence, a.suscripcion_id,
+           -- Lo que el dueño puede editar desde el panel (2026-12).
+           a.descripcion, a.condicion, a.uso_valor, a.uso_unidad,
            a.disponibilidad,
            -- Borradores del particular (fase 05.2): qué eligió y si ya
            -- tiene un cobro esperando. «Pendiente de pago» se deriva de
@@ -5633,6 +5659,23 @@ const guardarTrenMotriz = (idAnuncio, idOrg, t) =>
    máquina que se vendió bajo pedido llega un día al país, y obligar a
    republicarla le costaría sus visitas y su antigüedad. Devuelve si
    cambió algo: con la organización equivocada, no toca nada. */
+/* Lo que el dueño puede cambiar de un anuncio ya publicado (Victor,
+   2026-12-01): precio, si acepta ofertas, descripción, condición y uso.
+   Ni marca, ni modelo, ni fotos: el anuncio se pagó para ese equipo. Las
+   columnas salen de esta lista, nunca de la petición. */
+const CAMPOS_EDITABLES = {
+  precio: 'precio', modalidadPrecio: 'modalidad_precio', descripcion: 'descripcion',
+  condicion: 'condicion', usoValor: 'uso_valor',
+};
+function editarAnuncio(idAnuncio, idOrg, datos) {
+  const claves = Object.keys(CAMPOS_EDITABLES).filter((k) => Object.hasOwn(datos, k));
+  if (!claves.length) return false;
+  const sets = claves.map((k) => `${CAMPOS_EDITABLES[k]} = ?`).join(', ');
+  return abrir().prepare(`UPDATE anuncios SET ${sets}, actualizado = ?
+     WHERE id = ? AND organizacion_id = ? AND estado IN ('activo', 'pausado')`)
+    .run(...claves.map((k) => datos[k]), ahora(), idAnuncio, idOrg).changes > 0;
+}
+
 const guardarDisponibilidad = (idAnuncio, idOrg, valor) =>
   abrir().prepare(`UPDATE anuncios SET disponibilidad = ?, actualizado = ?
      WHERE id = ? AND organizacion_id = ?`)
@@ -6707,6 +6750,46 @@ function aceptacionesDe(usuarioId) {
 /* El historial completo, para la vista de administración. Por usuario
    y por fecha: quien la consulta busca «quién aceptó esto» o «qué
    aceptó esta persona», y las dos preguntas se leen de esta lista. */
+/* ── Origen de las cuentas (plan de publicidad) ──────────── */
+
+/* Solo letras, números, punto, guion y guion bajo, y cortos: llegan de
+   una URL que cualquiera puede escribir y acaban en la consola. */
+const limpiarOrigen = (v) => {
+  const t = String(v == null ? '' : v).trim().toLowerCase().slice(0, 40);
+  return /^[\w.-]+$/.test(t) ? t : null;
+};
+
+/* Se anota una sola vez: el primer origen es el que trajo a la cuenta. */
+function anotarOrigen(idOrg, { fuente, campana } = {}) {
+  const f = limpiarOrigen(fuente);
+  if (!f) return false;
+  return abrir().prepare(`UPDATE organizaciones SET origen_fuente = ?, origen_campana = ?
+                          WHERE id = ? AND origen_fuente IS NULL`)
+    .run(f, limpiarOrigen(campana), idOrg).changes === 1;
+}
+
+/* Cuentas, cuentas que pagaron, cobros aprobados y dinero por fuente y
+   campaña, en un periodo (por la fecha de creación de la cuenta y de
+   confirmación del cobro). Lo que no trae origen sale como «directo». */
+function resumenOrigenes({ desde, hasta } = {}) {
+  const d = abrir();
+  const ini = desde || '0000-01-01';
+  const fin = hasta ? `${hasta}T23:59:59.999Z` : '9999-12-31';
+  return d.prepare(`
+    SELECT COALESCE(o.origen_fuente, 'directo') AS fuente,
+           COALESCE(o.origen_campana, '') AS campana,
+           COUNT(DISTINCT CASE WHEN o.creada BETWEEN :ini AND :fin THEN o.id END) AS cuentas,
+           COUNT(DISTINCT CASE WHEN p.id IS NOT NULL THEN o.id END) AS pagaron,
+           COUNT(p.id) AS cobros,
+           COALESCE(SUM(p.total), 0) AS total
+    FROM organizaciones o
+    LEFT JOIN pagos p ON p.organizacion_id = o.id AND p.estado = 'aprobado' AND p.total > 0
+         AND COALESCE(p.confirmado, p.creado) BETWEEN :ini AND :fin
+    GROUP BY 1, 2
+    HAVING cuentas > 0 OR cobros > 0
+    ORDER BY total DESC, cuentas DESC`).all({ ini, fin });
+}
+
 function historialAceptaciones({ documento, limite = 200 } = {}) {
   const d = abrir();
   const donde = documento ? 'WHERE a.documento = ?' : '';
@@ -7367,6 +7450,7 @@ const espacioDocumentos = () => {
 };
 
 module.exports = {
+  anotarOrigen, resumenOrigenes,
   /* FICHA-01: documentos del anuncio. #72: huella de los testigos. */
   TOPES_DOCUMENTOS, TIPOS_DOCUMENTO, motivoSinDocumento, agregarDocumento, documentosDe,
   documentoParaDescargar, borrarDocumento, espacioDocumentos, huellaTestigo,
@@ -7431,7 +7515,7 @@ module.exports = {
   sucursalesDe, sucursal, crearSucursal, actualizarSucursal, desactivarSucursal, marcarPrincipal,
   planes, planMasContratado, planPorId, suscripcionActiva, suscripcionesDe, suscripcion,
   suscripcionConHueco, comprarCupos, ampliarCupos, membresiaInterna,
-  registrarCobro, aprobarPago, rechazarPago, pagosPendientesDe, pagosParaConsola,
+  registrarCobro, aprobarPago, rechazarPago, pagosPendientesDe, pagosParaConsola, transferenciasCaducadas,
   publicacionesParaConsola, cobrosParaConsola, renovacionesParaConsola,
   moverAnuncioDeSuscripcion, refrescarAnunciosDe,
   /* Renovación y vencimientos (fase 05.3). */
@@ -7445,7 +7529,7 @@ module.exports = {
   /* Alcance y métricas del vendedor (fase 10). */
   registrarContacto, contactosDeOrganizacion, fotoParaCompartir, copiaDeAnuncio,
   /* Fase 8: moneda y disponibilidad en el catálogo. */
-  tasaUsd, DISPONIBILIDADES, guardarDisponibilidad,
+  tasaUsd, DISPONIBILIDADES, guardarDisponibilidad, editarAnuncio, CAMPOS_EDITABLES,
   /* Fase 05.2: el borrador del particular vive en el servidor. */
   ANIO_SIN_DEFINIR, crearBorrador, guardarBorrador, borradorDe, contarBorradores, borradoresAbandonados, pagoPendienteDeAnuncio,
   publicarBorradorSinCosto,

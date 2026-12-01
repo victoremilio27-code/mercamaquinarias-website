@@ -174,6 +174,15 @@ comprobar(meta.para('/equipos.html',
   consulta('/equipos.html?categoria=excavadoras&orden=precio')) === null,
 'una categoría con filtros adicionales conserva los metadatos genéricos');
 
+console.log('\nPágina por marca');
+const deCat = meta.para('/equipos.html', consulta('/equipos.html?marca=caterpillar'));
+comprobar(!!deCat && /^Caterpillar en venta/.test(deCat.titulo) && deCat.url === `${meta.SITIO}/equipos.html?marca=caterpillar`,
+  'una marca del registro tiene título y canonical propios');
+comprobar(meta.para('/equipos.html', consulta('/equipos.html?marca=inventada')) === null,
+  'una marca inventada conserva los metadatos genéricos');
+comprobar(meta.para('/equipos.html', consulta('/equipos.html?marca=caterpillar&orden=precio')) === null,
+  'una marca con más filtros conserva los metadatos genéricos');
+
 console.log('\nCondición, disponibilidad y precio');
 const usadoPedido = anuncio(particular.org, 2, {
   condicion: 'usado', disponibilidad: 'bajo-pedido',
@@ -205,6 +214,9 @@ comprobar(activos.every((id) => mapa.includes(`<loc>${meta.SITIO}/equipo.html?id
   'el sitemap incluye los 63 anuncios activos, también los de la segunda página');
 comprobar(!mapa.includes(`<loc>${meta.SITIO}/equipo.html?id=${inactivo}</loc>`),
   'el sitemap excluye los anuncios no activos');
+comprobar(mapa.includes(`<loc>${meta.SITIO}/equipos.html?marca=caterpillar</loc>`)
+  && mapa.includes(`<loc>${meta.SITIO}/equipos.html?categoria=excavadoras</loc>`),
+'el sitemap incluye las páginas de marca y de categoría con inventario');
 
 console.log('\nRutas inexistentes');
 comprobar(meta.para('/equipo.html', consulta('/equipo.html?id=no-existe')) === null,

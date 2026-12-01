@@ -736,6 +736,36 @@ async function avisarTarjetas() {
   anotar('avisar-tarjetas', `${enviados} de ${lista.length} aviso(s) de tarjeta por vencer`);
 }
 
+/* Transferencias pedidas que nunca llegaron caducan a los 7 días (Victor,
+   2026-12-01). Se avisa al cliente con el mismo correo que la anulación
+   de la consola, por si transfirió y hay que devolverle. */
+const DIAS_TRANSFERENCIA = 7;
+async function caducarTransferencias() {
+  const lista = db.transferenciasCaducadas(DIAS_TRANSFERENCIA);
+  if (SECO) return anotar('caducar-transferencias', `caducarían ${lista.length}`);
+  let hechas = 0;
+  for (const p of lista) {
+    const r = db.rechazarPago(p.id, { motivo: `Caducó: no se recibió en ${DIAS_TRANSFERENCIA} días` });
+    if (!r.cambiado) continue;
+    hechas++;
+    let i = null;
+    try { i = JSON.parse(p.intencion); } catch (_) { i = null; }
+    if (i && i.correoCliente) {
+      try {
+        await correo.enviarTransferenciaAnulada({
+          para: i.correoCliente,
+          nombre: (i.cliente && i.cliente.razonSocial) || null,
+          referencia: p.referencia,
+          motivo: `No recibimos la transferencia en ${DIAS_TRANSFERENCIA} días. Si todavía quiere publicar, haga un pedido nuevo desde su panel.`,
+        });
+      } catch (e) {
+        console.error(`  ✗ aviso de transferencia caducada ${p.referencia}: ${e.message}`);
+      }
+    }
+  }
+  anotar('caducar-transferencias', `${hechas} transferencia(s) caducada(s)`);
+}
+
 const TAREAS = {
   suscripciones: vencerMembresias,
   caducar,
@@ -754,6 +784,7 @@ const TAREAS = {
   respaldo: respaldar,
   optimizar,
   reconciliar: reconciliarPagos,
+  'caducar-transferencias': caducarTransferencias,
 };
 
 async function principal() {

@@ -403,6 +403,110 @@ async function bloquePortales() {
   comprobar(r.total === 0, 'video y dealer juntos se suman como condiciones');
 }
 
+/* ── Vendido con franja hasta el final del plazo (Victor, 2026-12-01) ──
+   Un equipo vendido sigue a la vista, al final de la lista y sin
+   teléfonos, hasta que vence lo que se contrató. Después desaparece. */
+async function bloqueVendido() {
+  console.log('\nVendido: visible con franja hasta su vencimiento');
+  const org = S.vendedor.org;
+  const vendido = anuncio(org, { modelo: 'VENDIDO', precio: 99000000 });
+  const vendidoVencido = anuncio(org, { modelo: 'VENDIDOVIEJO', precio: 99000000 });
+  db.cambiarEstadoAnuncio(vendido, org.id, 'vendido');
+  db.cambiarEstadoAnuncio(vendidoVencido, org.id, 'vendido');
+  db.abrir().prepare('UPDATE anuncios SET vence = ? WHERE id = ?').run('2020-01-01T00:00:00.000Z', vendidoVencido);
+
+  // Uno activo más barato en el mismo tramo, para ver el orden.
+  const activoCaro = anuncio(org, { modelo: 'ACTIVOCARO', precio: 98000000 });
+  let r = await catalogo('orden=precio-desc&precioMin=90000000');
+  const lista = ids(r);
+  comprobar(lista[0] === activoCaro, 'el activo va primero aunque sea más barato');
+  comprobar(lista.includes(vendido), 'el vendido con plazo vigente sale en el catálogo');
+  comprobar(lista[lista.length - 1] === vendido, 'y va al final aunque sea el más caro');
+  comprobar(!lista.includes(vendidoVencido), 'el vendido con el plazo cumplido no sale');
+  const fila = r.anuncios.find((a) => a.id === vendido);
+  comprobar(fila && fila.estado === 'vendido', 'el listado dice que está vendido');
+
+  let x = await pedir({ url: `/api/anuncios/${vendido}` });
+  comprobar(x.codigo === 200 && x.datos.anuncio.estado === 'vendido', `su ficha se ve (${x.codigo})`);
+  comprobar(x.codigo === 200 && x.datos.anuncio.telefonos.length === 0, 'sin teléfonos: ya no hay nada que vender');
+  x = await pedir({ url: `/api/anuncios/${vendidoVencido}` });
+  comprobar(x.codigo === 404, `la del plazo cumplido da 404 (${x.codigo})`);
+  x = await pedir({ url: `/api/anuncios/${vendido}`, cabeceras: S.comoVendedor });
+  comprobar(x.codigo === 200 && x.datos.anuncio.telefonos.length > 0, 'el dueño sigue viendo sus teléfonos');
+}
+
+/* ── Editar un anuncio publicado (Victor, 2026-12-01) ─────────
+   Precio, si acepta ofertas, descripción, condición y horas. Ni la
+   marca, ni el modelo, ni las fotos: eso cambiaría el equipo y el
+   anuncio ya está pagado para ese equipo. */
+async function bloqueEditar() {
+  console.log('\nEditar un anuncio publicado');
+  const org = S.vendedor.org;
+  const id = anuncio(org, { modelo: 'EDITABLE', precio: 1000000 });
+  const ruta = `/api/anuncios/${id}/datos`;
+
+  let x = await pedir({ metodo: 'PATCH', url: ruta, cabeceras: S.comoVendedor, cuerpo: {
+    precio: 950000, modalidadPrecio: 'ofertas', descripcion: 'Rebajado, con cucharón nuevo.',
+    condicion: 'Muy bueno', usoValor: 4200, modelo: 'OTRO', marca: 'komatsu',
+  } });
+  const a = db.anuncio(id);
+  comprobar(x.codigo === 200 && a.precio === 950000 && a.modalidad_precio === 'ofertas'
+    && a.descripcion === 'Rebajado, con cucharón nuevo.' && a.condicion === 'Muy bueno' && a.uso_valor === 4200,
+  `el dueño cambia precio, ofertas, descripción, condición y horas (${x.codigo})`);
+  comprobar(a.modelo === 'EDITABLE' && a.marca === 'caterpillar', 'la marca y el modelo no se tocan');
+
+  x = await pedir({ metodo: 'PATCH', url: ruta, cabeceras: S.comoVendedor, cuerpo: { precio: 0 } });
+  comprobar(x.codigo === 400 && db.anuncio(id).precio === 950000, `un precio inválido es 400 y no cambia nada (${x.codigo})`);
+  x = await pedir({ metodo: 'PATCH', url: ruta, cabeceras: S.comoVendedor, cuerpo: { usoValor: -5 } });
+  comprobar(x.codigo === 400, `horas negativas: 400 (${x.codigo})`);
+  x = await pedir({ metodo: 'PATCH', url: ruta, cabeceras: S.comoVendedor, cuerpo: {} });
+  comprobar(x.codigo === 400, `sin nada que cambiar: 400 (${x.codigo})`);
+  x = await pedir({ metodo: 'PATCH', url: ruta, cabeceras: S.comoAjeno, cuerpo: { precio: 1 } });
+  comprobar(x.codigo === 404 && db.anuncio(id).precio === 950000, `otra cuenta no puede: 404 (${x.codigo})`);
+  x = await pedir({ metodo: 'PATCH', url: ruta, cuerpo: { precio: 1 } });
+  comprobar(x.codigo === 401, `sin sesión: 401 (${x.codigo})`);
+}
+
+/* ── Escribir al vendedor desde la ficha (2026-12) ───────────
+   El mensaje le llega al anunciante por correo, con «responder a» el
+   comprador; la dirección del anunciante nunca sale. */
+async function bloqueMensaje() {
+  console.log('\nEscribir al vendedor');
+  const correoMod = require('./correo');
+  const real = correoMod.enviarMensajeAnunciante;
+  const enviados = [];
+  correoMod.enviarMensajeAnunciante = (m) => { enviados.push(m); return Promise.resolve({ entregado: true }); };
+  try {
+    const id = anuncio(S.vendedor.org, { modelo: 'CONMENSAJE', precio: 1200000 });
+    const ruta = `/api/anuncios/${id}/mensaje`;
+    const bueno = { nombre: 'Comprador Uno', correo: 'comprador@ejemplo.test',
+      mensaje: '¿Tiene el registro de mantenimiento?', ms_formulario: 9000 };
+
+    let x = await pedir({ metodo: 'POST', url: ruta, cuerpo: bueno, cabeceras: { 'cf-connecting-ip': '200.1.1.1' } });
+    const m = enviados[0];
+    comprobar(x.codigo === 201 && enviados.length === 1 && m.para === 'vendedor@ejemplo.test'
+      && m.de.correo === 'comprador@ejemplo.test', `llega al dueño con el correo del comprador (${x.codigo})`);
+    comprobar(!JSON.stringify(x.datos).includes('vendedor@ejemplo.test'), 'la respuesta no enseña el correo del vendedor');
+
+    x = await pedir({ metodo: 'POST', url: ruta, cuerpo: { ...bueno, correo: 'no-es-correo' }, cabeceras: { 'cf-connecting-ip': '200.1.1.2' } });
+    comprobar(x.codigo === 400 && enviados.length === 1, `sin correo válido: 400 (${x.codigo})`);
+    x = await pedir({ metodo: 'POST', url: ruta, cuerpo: { ...bueno, mensaje: 'hola' }, cabeceras: { 'cf-connecting-ip': '200.1.1.3' } });
+    comprobar(x.codigo === 400, `mensaje demasiado corto: 400 (${x.codigo})`);
+    x = await pedir({ metodo: 'POST', url: ruta, cuerpo: { ...bueno, sitio_web: 'spam.example' }, cabeceras: { 'cf-connecting-ip': '200.1.1.4' } });
+    comprobar(x.codigo === 201 && enviados.length === 1, 'la trampa contesta como si nada y no manda nada');
+    x = await pedir({ metodo: 'POST', url: '/api/anuncios/no-existe/mensaje', cuerpo: bueno, cabeceras: { 'cf-connecting-ip': '200.1.1.5' } });
+    comprobar(x.codigo === 404, `anuncio inexistente: 404 (${x.codigo})`);
+
+    let ultimo = 0;
+    for (let i = 0; i < 7; i++) {
+      ultimo = (await pedir({ metodo: 'POST', url: ruta, cuerpo: bueno, cabeceras: { 'cf-connecting-ip': '200.1.1.9' } })).codigo;
+    }
+    comprobar(ultimo === 429, `tope por conexión (${ultimo})`);
+  } finally {
+    correoMod.enviarMensajeAnunciante = real;
+  }
+}
+
 (async () => {
   console.log('\nMercaMaquinarias · comprobaciones del catálogo\n');
   sembrar();
@@ -411,6 +515,9 @@ async function bloquePortales() {
   await bloqueCondiciones();
   await bloquePaginacion();
   await bloquePortales();
+  await bloqueVendido();
+  await bloqueEditar();
+  await bloqueMensaje();
 
   console.log(`\n${bien} bien, ${mal} mal`);
   process.exit(mal ? 1 : 0);
