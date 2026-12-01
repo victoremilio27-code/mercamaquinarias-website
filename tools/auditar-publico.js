@@ -18,6 +18,7 @@ const PAGINAS = [
   ['/contacto.html', 'Contacto'],
   ['/legal.html', 'Legal'],
   ['/estafas.html', 'Señales de estafa'],
+  ['/consejos.html', 'Consejos para vender'],
   ['/cuenta.html', 'Acceso'],
   ['/publicar.html', 'Publicar'],
   ['/panel.html', 'Panel (sin sesión)'],

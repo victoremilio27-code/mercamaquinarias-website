@@ -47,6 +47,7 @@ const PAGINAS_FIJAS = [
   ['/planes.html', '0.6', 'monthly'],
   ['/contacto.html', '0.4', 'monthly'],
   ['/estafas.html', '0.4', 'monthly'],
+  ['/consejos.html', '0.4', 'monthly'],
   ['/legal.html', '0.3', 'yearly'],
 ];
 

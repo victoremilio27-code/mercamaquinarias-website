@@ -177,6 +177,9 @@ ${tarifas()}
 # Guardados, búsquedas y ficha de los equipos
 - En la ficha de un equipo puede pulsar «Guardar». Queda guardado en este navegador, sin necesidad de una cuenta, y puede verlo en Equipos guardados (/guardados.html).
 - En el catálogo (/equipos.html) puede filtrar por las especificaciones disponibles para el tipo de máquina y por implemento.
+- Cada ficha muestra su código, «Anuncio #» seguido de 8 caracteres. Escribiendo ese código en el buscador se llega directo al anuncio.
+- El catálogo también filtra por tipo de vendedor (solo dealers o solo particulares) y por «solo anuncios con video».
+- Para vender más rápido (precio, qué contar, qué fotos y video tomar), vea Consejos para vender (/consejos.html).
 - Con una cuenta puede pulsar «Guardar esta búsqueda» en el catálogo. Sus búsquedas aparecen como «Mis alertas» en el panel (/panel.html); cuando haya equipos nuevos que coincidan, recibe un correo. Puede borrar la alerta en el panel o darse de baja desde el enlace del propio correo, en Administrar alerta (/alertas.html).
 - La ficha (/equipo.html) puede incluir documentos que subió el dueño del anuncio: informes de inspección, manuales o facturas de mantenimiento. Se admiten PDF e imágenes JPG, PNG o WebP, hasta 4 MB cada archivo, 4 documentos y 10 MB por anuncio.
 - La ficha solo muestra teléfonos confirmados con un código e indica si se verificaron por SMS o desde el correo verificado de la cuenta. Antes de pagar, consulte Señales de estafa (/estafas.html); la verificación no garantiza quién responde ni que la operación sea legítima.
