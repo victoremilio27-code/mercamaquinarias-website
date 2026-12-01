@@ -769,8 +769,6 @@ function pedir({ metodo = 'GET', url, cuerpo, trozos, cabeceras = {} }) {
     `se vigilan las que el sitio emite: ${vigiladas.join(', ')}`);
   comprobar(!vigiladas.includes('B13') && !vigiladas.includes('B15'),
     'y no las que consume el contador por fuera');
-  comprobar(facturas.secuenciasBajas().length === 0,
-    'con las secuencias recien cargadas no avisa de nada');
 
   /* ── 9 · un cupo, un anuncio ─────────────────────────────── */
   /* Marcar vendido libera el cupo; publicar otro lo ocupa; reactivar el

@@ -2227,24 +2227,6 @@ function pintarFacturasAdmin(datos) {
       </tr>`;
     }).join('');
   }
-
-  /* El motivo de cada una, como en el correo diario: quedarse sin números
-     y que venza el plazo piden lo mismo, pero con distinta prisa
-     (auditoría 2026-10: antes solo decía cuántos quedaban). */
-  const motivoNcf = (b) => {
-    if (b.sinSecuencia) return 'no hay ninguna activa que use el sitio';
-    if (b.vencida) return `vencida el ${b.vence}`;
-    if (b.porVencer) return `vence el ${b.vence}`;
-    return `quedan ${b.quedan}`;
-  };
-  const bajas = datos.bajas || [];
-  $('#avisoNcf').innerHTML = bajas.length
-    ? `<div class="aviso-legal">
-         <p class="aviso-legal__titulo">Se están acabando los comprobantes</p>
-         <p class="aviso-legal__texto">${bajas.map((b) => `<b>${esc(b.tipo)}</b>: ${esc(motivoNcf(b))}`).join(' · ')}.
-           Sin NCF disponible no se puede emitir una factura fiscal: pida un rango nuevo a la DGII antes de que se agote.</p>
-       </div>`
-    : '';
 }
 
 /* Faltaba: «Anular» y «Reenviar» llamaban a un `aviso` que en esta

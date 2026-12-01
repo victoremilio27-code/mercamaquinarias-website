@@ -1235,7 +1235,7 @@ db.cargarSecuencia({
      admite como RNC, se rechazaba. Y con la B01 agotada o vencida, quien
      pedía comprobante con RNC pagaba y recibía un recibo sin aviso. Todo
      se comprueba ANTES de anotar el pago. */
-  console.log('\n35. Pagar con RNC: dígito verificador, cédula y sin B01');
+  console.log('\n35. Pagar con RNC: dígito verificador, cédula y sin B01 (e-CF aparte)');
   {
     encender();
     const quien = cuentaConLegales('rnc-transferencia@prueba.invalid', 'Comprador con RNC');
@@ -1261,13 +1261,17 @@ db.cargarSecuencia({
     ejecuta("UPDATE secuencias_ncf SET siguiente = hasta + 1 WHERE tipo = 'B01'");
     antes = pagosTotales();
     r = await comprar(conRnc('131279759'), quien);
-    ok(r.codigo === 409 && /RNC/.test((r.datos || {}).error || '') && pagosTotales() === antes,
-      `sin B01, pagar con RNC es un 409 sin pago: ${r.codigo} ${(r.datos || {}).error}`);
+    /* Desde el 2026-12-01 la empresa emite e-CF por su sistema de
+       facturación electrónica, fuera del sitio: sin B01 se cobra igual y
+       el sitio da un recibo. Antes era un 409 que dejaba a las empresas
+       sin poder pagar cuando vencía el rango (venció el 2026-11-30). */
+    ok(r.codigo === 202 && pagosTotales() === antes + 1,
+      `sin B01, pagar con RNC se acepta: ${r.codigo} ${(r.datos || {}).error || ''}`);
     r = await comprar({ plan: 'destacado', cupo: 1, dias: 30 }, quien);
     ok(r.codigo === 202, `sin B01, pagar sin RNC sigue funcionando: ${r.codigo}`);
     ejecuta("UPDATE secuencias_ncf SET siguiente = 1, vence = '2026-01-01' WHERE tipo = 'B01'");
     r = await comprar(conRnc('131279759'), quien);
-    ok(r.codigo === 409, `con la B01 vencida, también 409: ${r.codigo}`);
+    ok(r.codigo === 202, `con la B01 vencida, también se acepta: ${r.codigo}`);
   }
 
   apagar();

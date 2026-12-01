@@ -51,17 +51,6 @@ const RAIZ = path.resolve(__dirname, '..');
    los toca y entran en el respaldo diario. */
 const CARPETA = process.env.MERCA_FACTURAS || path.join(RAIZ, '.tmp', 'facturas');
 
-/* Aviso cuando una secuencia se está acabando.
- *
- * Dos umbrales, no uno: al quedar pocos se avisa para que dé tiempo a
- * pedir más, y al quedar uno se vuelve a avisar porque el siguiente
- * cobro ya sale sin comprobante fiscal. El primero es configurable
- * —B01 tiene quince números en total y B15 cincuenta, y lo que es
- * «pocos» no es lo mismo en cada caso—; el segundo no, porque quedarse
- * en uno significa lo mismo siempre. */
-const AVISAR_BAJO = Math.max(1, Number(process.env.MERCA_AVISO_NCF) || 5);
-const AVISAR_CRITICO = 1;
-
 const TITULOS = {
   recibo: 'RECIBO DE PAGO',
   factura_consumo: 'FACTURA DE CONSUMO',
@@ -99,7 +88,20 @@ const LEGALES = {
     + 'fiscal. Este documento tampoco lo es: no lleva Número de Comprobante Fiscal (NCF). '
     + 'No sustituye a la devolución del importe, que se tramita por separado.',
 };
-const legalDe = (f) => (anulacionDeRecibo(f) ? LEGALES.anulacion_recibo : LEGALES[f.tipo]) || '';
+/* Desde el 2026-12-01 Inversiones XZT emite comprobantes fiscales
+   electrónicos (e-CF) con su propio sistema de facturación, fuera del
+   sitio. El recibo lo dice. Los recibos de antes conservan su leyenda al
+   reimprimirse: un duplicado tiene que decir lo mismo que el original. */
+const INICIO_ECF = '2026-12-01';
+const RECIBO_ECF = 'Este documento no constituye comprobante fiscal: es la constancia del pago '
+  + 'recibido y del servicio contratado. El comprobante fiscal electrónico (e-CF) de este pago lo '
+  + 'emite Inversiones XZT, S.R.L. por separado, desde su sistema de facturación electrónica. '
+  + 'Si no lo recibe, escríbanos a facturacion@mercamaquinarias.com.';
+const legalDe = (f) => {
+  if (anulacionDeRecibo(f)) return LEGALES.anulacion_recibo;
+  if (f.tipo === 'recibo' && String(f.fecha || '') >= INICIO_ECF) return RECIBO_ECF;
+  return LEGALES[f.tipo] || '';
+};
 
 const CIERRE_LEGAL = 'Los servicios facturados corresponden a capacidad de publicación en la plataforma '
   + 'MercaMaquinarias y no son reembolsables una vez iniciada su vigencia, conforme a las Condiciones '
@@ -699,36 +701,7 @@ function emitirPorPago(pago, { concepto, detalle = {}, cliente = {}, emisor = co
     console.error(`facturas: ${numero} quedó emitida sin PDF · ${e.message}`);
   }
 
-  if (decision.agotada) avisarSinB01(db.facturaPorId(idFactura), pago);
   return { ...db.facturaPorId(idFactura), agotada: decision.agotada };
-}
-
-/* Auditoría 2026-10 (FISCAL-4): una empresa pidió comprobante con RNC y,
-   porque la B01 se acabó o venció entre el pedido y la confirmación,
-   recibió un recibo. La compra ya se niega antes de cobrar si no hay B01
-   (`clienteDeCompra` en api.js); esto cubre la carrera. Antes solo lo
-   decía el aviso diario a facturación, y nadie sabía a quién regularizar.
-   Va a gerencia (quien pide el rango a la DGII) con copia aparte a
-   facturación, sin esperar: un correo que falla no deshace el cobro. */
-function avisarSinB01(recibo, pago) {
-  try {
-    const envio = correo.avisarInternamente({
-      buzon: 'gerencia',
-      copia: 'facturacion',
-      asunto: `URGENTE: sin B01, ${recibo.numero} salió como recibo a ${recibo.razon_social || 'una empresa'}`,
-      texto: [
-        `El cliente pidió comprobante con RNC ${recibo.rnc || ''} y no quedaba ninguna B01 vigente con números.`,
-        `Se emitió el recibo ${recibo.numero} (sin valor fiscal) por el cobro ${pago.referencia || pago.id}.`,
-        '',
-        'Hay que cargar el rango nuevo de B01 y regularizar a este cliente.',
-      ].join('\n'),
-    });
-    if (envio && typeof envio.catch === 'function') {
-      envio.catch((e) => console.error(`facturas: no salió el aviso de B01 agotada · ${e.message}`));
-    }
-  } catch (e) {
-    console.error(`facturas: no salió el aviso de B01 agotada · ${e.message}`);
-  }
 }
 
 /* Vuelve a dibujar los comprobantes que quedaron sin papel.
@@ -972,63 +945,6 @@ async function enviar(factura, { correoCliente } = {}) {
   return db.facturaPorId(factura.id);
 }
 
-/* Secuencias que se están acabando. Lo consulta la tarea diaria.
- *
- * Solo las que el sitio emite (`usa_sitio`). Las demás —compras,
- * gastos menores, regímenes especiales, gubernamental— las consume
- * el contador por fuera, así que su contador aquí no se mueve: con
- * cinco números cargados y el umbral en cinco, avisarían todos los
- * días para siempre. El día que se agote la B01 de verdad, ese
- * correo tiene que llegar a una bandeja donde signifique algo. */
-/* La fecha de hoy y la de dentro de N días, como las guarda la base. */
-const enDias = (n) => new Date(Date.now() + n * 24 * 3600 * 1000).toISOString().slice(0, 10);
-const TIPOS_DEL_SITIO = ['B01', 'B04'];
-
-function secuenciasBajas() {
-  /* Treinta días de margen para el vencimiento: pedir una autorización
-     nueva a la DGII no es inmediato, y enterarse el día que caduca es
-     enterarse tarde. */
-  const hoy = enDias(0);
-  const dentroDeUnMes = enDias(30);
-  const todas = db.secuenciasNcf();
-
-  /* Auditoría 2026-10 (FISCAL-6): el sitio emite siempre B01 (empresas)
-     y B04 (anulaciones). Si de alguno no queda ninguna secuencia activa
-     que use el sitio, el aviso es crítico; antes solo se miraban las filas
-     del sitio, y sin ninguna se respondía «todas con margen». La B02 no
-     está: que falte es lo sabido desde el lanzamiento. */
-  const sinSecuencia = TIPOS_DEL_SITIO
-    .filter((tipo) => !todas.some((s) => s.tipo === tipo && s.activa && s.usa_sitio))
-    .map((tipo) => ({
-      tipo, nombre: tipo, quedan: 0, umbral: AVISAR_BAJO,
-      porAgotarse: true, porVencer: false, vencida: false, critica: true, sinSecuencia: true,
-    }));
-
-  return todas
-    .filter((s) => s.activa && s.usa_sitio)
-    .map((s) => {
-      /* Se avisa por dos motivos distintos y conviene saber cuál: que
-         se acaben los números, o que se acabe el plazo. Hasta ahora
-         solo se miraba lo primero, así que una secuencia con números
-         de sobra y la fecha cumplida no decía nada. */
-      const porAgotarse = s.quedan <= AVISAR_BAJO;
-      const porVencer = !!s.vence && s.vence <= dentroDeUnMes;
-      const vencida = !!s.vence && s.vence < hoy;
-      return {
-        ...s,
-        umbral: AVISAR_BAJO,
-        porAgotarse,
-        porVencer,
-        vencida,
-        /* Crítica es cuando el próximo cobro ya sale sin comprobante
-           fiscal: o no queda ningún número, o el plazo ya pasó. */
-        critica: s.quedan <= AVISAR_CRITICO || vencida,
-      };
-    })
-    .filter((s) => s.porAgotarse || s.porVencer)
-    .concat(sinSecuencia);
-}
-
 /* Comprobantes emitidos sin NCF, a la espera de que llegue la secuencia
  * que les correspondía.
  *
@@ -1043,7 +959,7 @@ function pendientesDeRegularizar({ limite = 500 } = {}) {
 module.exports = {
   CARPETA, TITULOS, FECHA_HORA_RD, fechaCorta,
   dibujar, comoHtml, guardarPdf, leerPdf, rutaAbsoluta,
-  emitirPorPago, emitirNotaCredito, enviar, secuenciasBajas, pendientesDeRegularizar, decidirTipo,
+  emitirPorPago, emitirNotaCredito, enviar, pendientesDeRegularizar, decidirTipo, legalDe,
   reponerPdfsDe, regenerarPdfsPendientes, documentoFiscal,
 };
 

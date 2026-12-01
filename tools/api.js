@@ -2298,10 +2298,6 @@ const listarFacturas = conAdmin((req, res, ctx, consulta) => {
   return responder(res, 200, {
     mes,
     secuencias: db.secuenciasNcf(),
-    bajas: facturas.secuenciasBajas().map((s) => ({
-      tipo: s.tipo, quedan: s.quedan, vence: s.vence || null,
-      porVencer: !!s.porVencer, vencida: !!s.vencida, sinSecuencia: !!s.sinSecuencia,
-    })),
     /* Los pendientes NO se filtran por mes: son trabajo acumulado que
        hay que ver entero, no un corte del periodo que se esté mirando. */
     pendientes: facturas.pendientesDeRegularizar().map((f) => ({
@@ -3663,21 +3659,16 @@ function avisarTransferenciaPedida(ctx, { referencia, total, concepto }) {
  *
  * Auditoría 2026-10: el documento se comprueba con su dígito verificador
  * y se admite la cédula de una persona física (FISCAL-5,
- * `facturas.documentoFiscal`); y si hoy no hay B01 que dar, se dice
- * ANTES de cobrar con un 409 (FISCAL-4): antes la empresa pagaba y
- * recibía un recibo sin crédito fiscal. Con importe cero no se emite
- * nada que pueda quedarse sin número, así que no se mira. */
-function clienteDeCompra(c, ctx, total = 1) {
+ * `facturas.documentoFiscal`). El 409 por falta de B01 (FISCAL-4) se
+ * quitó el 2026-12-01: el comprobante fiscal es ahora un e-CF aparte. */
+function clienteDeCompra(c, ctx) {
   if (!c.conRnc) return { cliente: { razonSocial: ctx.usuario.nombre, correo: ctx.usuario.correo } };
   const rnc = facturas.documentoFiscal(c.rnc);
   if (!rnc) return { error: 'Revise el RNC (9 dígitos) o la cédula (11 dígitos): el número no es válido.' };
-  if (total > 0 && !db.ncfDisponible('B01')) {
-    return {
-      codigo: 409,
-      error: 'Ahora mismo no podemos emitir comprobante con RNC. Puede pagar sin RNC '
-        + `o escribirnos a ${correo.BUZONES.facturacion}.`,
-    };
-  }
+  /* Desde el 2026-12-01 el comprobante con RNC es un e-CF que se emite
+     fuera del sitio, así que la falta de B01 ya no impide cobrar: antes era
+     un 409 y, al vencer el rango el 2026-11-30, ninguna empresa podía pagar.
+     El RNC se sigue validando antes de cobrar porque el e-CF lo lleva. */
   if (!texto(c.razonSocial, 160)) return { error: 'Escriba la razón social para la factura' };
   if (!texto(c.direccionFiscal, 200) || String(c.direccionFiscal).trim().length < 8) {
     return { error: 'Escriba la dirección fiscal para la factura' };
@@ -3875,7 +3866,7 @@ const comprarMembresia = conSesion(async (req, res, ctx) => {
   const tarjeta = tarjetaPedida(res, c, org, cobro);
   if (tarjeta === false) return undefined;
 
-  const fiscal = clienteDeCompra(c, ctx, cobro.total);
+  const fiscal = clienteDeCompra(c, ctx);
   if (fiscal.error) return fallo(res, fiscal.codigo || 400, fiscal.error);
   const { cliente } = fiscal;
 
@@ -4842,7 +4833,7 @@ const pagarBorrador = conSesion(async (req, res, ctx, idAnuncio) => {
     referencia: pagos.referenciaCobro(),
   };
 
-  const fiscal = clienteDeCompra(c, ctx, cobro.total);
+  const fiscal = clienteDeCompra(c, ctx);
   if (fiscal.error) return fallo(res, fiscal.codigo || 400, fiscal.error);
   const { cliente } = fiscal;
 

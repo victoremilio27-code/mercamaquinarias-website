@@ -210,10 +210,16 @@ ok(html.includes(f2.ncf) && html.includes('Ocho mil doscientos sesenta'),
   'lleva el NCF y el importe en letras');
 ok(!html.includes('data-opcional="DESCUENTO"'), 'los bloques opcionales vacíos se eliminan');
 
-console.log('\n9. Aviso de secuencias que se acaban');
-const bajas = facturas.secuenciasBajas();
-ok(bajas.every((s) => s.quedan <= s.umbral),
-  `umbral ${bajas.length ? bajas[0].umbral : '—'} · ${bajas.map((s) => `${s.tipo}:${s.quedan}`).join(' ') || 'ninguna'}`);
+console.log('\n9. Sin avisos de secuencias: el e-CF se emite fuera del sitio');
+ok(typeof facturas.secuenciasBajas === 'undefined' && !require('./tareas').TAREAS.ncf,
+  'no queda ni el cálculo de secuencias bajas ni la tarea diaria del aviso');
+{
+  const recibo = { tipo: 'recibo', ncf: null, fecha: '2026-12-02T15:00:00.000Z' };
+  const viejo = { tipo: 'recibo', ncf: null, fecha: '2026-11-20T15:00:00.000Z' };
+  ok(/e-CF/.test(facturas.legalDe(recibo)) && /no constituye comprobante fiscal/.test(facturas.legalDe(recibo)),
+    'el recibo nuevo dice que no es fiscal y que el e-CF se emite aparte');
+  ok(!/e-CF/.test(facturas.legalDe(viejo)), 'un recibo de antes del cambio conserva su leyenda al reimprimirse');
+}
 
 console.log();
 console.log('10. El asunto del correo lleva la etiqueta y los dos códigos');
@@ -552,7 +558,7 @@ console.log('10. El asunto del correo lleva la etiqueta y los dos códigos');
      confirmación, el cliente con RNC recibe un recibo. Eso no puede
      enterarse nadie a fin de mes: gerencia y facturación lo saben al
      momento, con la referencia, para regularizarlo. */
-  console.log('\n── Una empresa que se queda sin B01 avisa al momento (auditoría 2026-10) ──');
+  console.log('\n── Una empresa sin B01 recibe recibo, sin avisos (e-CF aparte desde 2026-12) ──');
   {
     const correoMod = require('./correo');
     const real = correoMod.avisarInternamente;
@@ -569,11 +575,9 @@ console.log('10. El asunto del correo lleva la etiqueta y los dos códigos');
         cliente: { razonSocial: 'Constructora del Este, S.R.L.', rnc: '131279759' },
       });
       ok(f.tipo === 'recibo' && !f.ncf && f.agotada === 'B01', `sale el recibo (tipo=${f.tipo})`);
-      const aviso = avisos[0];
-      ok(avisos.length === 1 && aviso.buzon === 'gerencia' && aviso.copia === 'facturacion',
-        `un aviso a gerencia con copia aparte a facturación (${avisos.map((a) => `${a.buzon}+${a.copia}`).join(', ')})`);
-      ok(!!aviso && aviso.texto.includes(f.numero) && aviso.texto.includes('PRUEBA-AUD-SINB01') && /B01/.test(aviso.asunto),
-        'el aviso cita el recibo, la referencia y la B01');
+      /* Desde el 2026-12-01 ya no se avisa: el e-CF se emite fuera del
+         sitio, y un correo URGENTE por cada cobro con RNC sería ruido. */
+      ok(avisos.length === 0, `sin aviso a gerencia (${avisos.length})`);
       d0.prepare("UPDATE secuencias_ncf SET siguiente = desde WHERE tipo = 'B01' AND activa = 1").run();
     } finally {
       correoMod.avisarInternamente = real;
@@ -587,7 +591,7 @@ console.log('10. El asunto del correo lleva la etiqueta y los dos códigos');
      empresas pasaban a recibir recibo y el aviso diario decía «todas las
      secuencias con margen», porque solo miraba filas del sitio. Y ese aviso
      iba solo a facturación, nunca a quien pide el rango a la DGII. */
-  console.log('\n── Cargar el rango nuevo no apaga la B01 y el aviso llega a gerencia (auditoría 2026-10) ──');
+  console.log('\n── Cargar el rango nuevo no apaga la B01 (auditoría 2026-10) ──');
   {
     const correoMod = require('./correo');
     const tareas = require('./tareas');
@@ -609,18 +613,6 @@ console.log('10. El asunto del correo lleva la etiqueta y los dos códigos');
       const b13 = db.cargarSecuencia({ tipo: 'B13', nombre: 'Gastos menores', desde: 500, hasta: 600, usaSitio: false });
       ok(b13.usa_sitio === 0, 'un tipo que el sitio no usa se sigue cargando «solo contabilidad»');
 
-      d0.prepare("UPDATE secuencias_ncf SET usa_sitio = 0 WHERE tipo = 'B04' AND activa = 1").run();
-      const b04 = facturas.secuenciasBajas().find((s) => s.tipo === 'B04');
-      ok(!!b04 && b04.critica && b04.sinSecuencia, 'sin ninguna B04 del sitio, el aviso diario lo marca como crítico');
-
-      correoMod.avisarInternamente = (aviso) => { avisos.push(aviso); return Promise.resolve({ entregado: true }); };
-      await tareas.TAREAS.ncf();
-      const aviso = avisos[0];
-      ok(avisos.length === 1 && aviso.buzon === 'gerencia' && aviso.copia === 'facturacion',
-        `el aviso de NCF va a gerencia con copia aparte a facturación (${avisos.map((a) => `${a.buzon}+${a.copia}`).join(', ') || 'ninguno'})`);
-      ok(!!aviso && /URGENTE/.test(aviso.asunto) && /vencida o agotada/.test(aviso.asunto) && /B04/.test(aviso.texto)
-        && /ninguna secuencia/.test(aviso.texto), `asunto: ${aviso ? aviso.asunto : '—'}`);
-      d0.prepare("UPDATE secuencias_ncf SET usa_sitio = 1 WHERE tipo = 'B04' AND activa = 1").run();
     } finally {
       correoMod.avisarInternamente = real;
       d0.close();
