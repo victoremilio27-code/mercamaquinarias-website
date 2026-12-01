@@ -427,6 +427,10 @@ function tarjetaPagoEnEspera(p) {
       <div><dt>Número de cuenta</dt><dd class="num">${esc(t.cuenta)}</dd></div>` : ''}
     </dl>
     ${como}
+    ${porTransferencia
+      ? `<p class="transferencia__nota">Si no recibimos la transferencia en 7 días, el pedido se cancela solo.
+          <button type="button" class="btn-tabla btn-tabla--borrar" data-cancelar-pago="${esc(p.id)}">Cancelar pedido</button></p>`
+      : ''}
   </div>`;
 }
 
@@ -1310,6 +1314,25 @@ async function montarPanel() {
      lo que mueve un cupo —publicar no, que eso recarga la página, pero
      sí vender, mover o ampliar—, porque la capacidad disponible cambia y la
      tabla tiene que reflejarlo al momento. */
+  /* Cancelar una transferencia pedida y no pagada (Victor, 2026-12-01).
+     Delegado en el documento: las tarjetas de pago se pintan en varios
+     sitios del panel. */
+  document.addEventListener('click', async (ev) => {
+    const btn = ev.target.closest('[data-cancelar-pago]');
+    if (!btn) return;
+    if (!confirm('¿Cancelar este pedido?\n\nNo se activa nada de lo pedido. Si ya hizo la transferencia, '
+      + 'no lo cancele: escríbanos con la referencia para confirmarla.')) return;
+    btn.disabled = true;
+    try {
+      await api(`/pagos/${encodeURIComponent(btn.dataset.cancelarPago)}/cancelar`, { metodo: 'POST' });
+      await refrescarCupos();
+      avisoPlan('Pedido cancelado.', false);
+    } catch (e) {
+      btn.disabled = false;
+      avisoPlan(e.message);
+    }
+  });
+
   async function refrescarCupos() {
     const r = await api('/membresias', { silencioso: true });
     if (r) MEMBRESIAS = r.membresias || MEMBRESIAS;

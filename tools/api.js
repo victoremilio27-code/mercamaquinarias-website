@@ -2700,6 +2700,22 @@ const anularTransferencia = conAdminEnNombreDe('pago.transferencia_anulada', asy
   return responder(res, 200, { pago: pagoPublico(r.pago), motivo });
 });
 
+/* El cliente cancela su propia transferencia pedida y no pagada (Victor,
+   2026-12-01). Mismo efecto que la anulación de la consola: el pago pasa
+   a rechazado, no se activa nada y el borrador vuelve a poder borrarse.
+   Sin correo: lo pidió él mismo. */
+const cancelarMiTransferencia = conSesion((req, res, ctx, idPago) => {
+  const pago = db.pagoPorId(idPago);
+  if (!pago || !ctx.organizacion || pago.organizacion_id !== ctx.organizacion.id) {
+    return fallo(res, 404, 'Ese pago no existe');
+  }
+  if (pago.procesador !== 'transferencia') return fallo(res, 409, SOLO_TRANSFERENCIAS);
+  if (pago.estado !== 'pendiente') return fallo(res, 409, `Ese pago ya está ${pago.estado}.`);
+  const hecho = pagos.rechazarPago(idPago, { motivo: 'Cancelado por el cliente' });
+  if (!hecho.cambiado) return fallo(res, 409, `Ese pago ya está ${hecho.pago.estado}.`);
+  return responder(res, 200, { pago: pagoPublico(hecho.pago) });
+});
+
 /* Quién aceptó qué condiciones y cuándo.
  *
  * Es la respuesta a «demuestre que esta persona aceptó esto», y por eso
@@ -6165,6 +6181,7 @@ const RUTAS = [
      fuera el id de un pago. */
   ['POST',   /^\/api\/pagos\/cardnet\/notificacion$/,    notificacionCardnet],
   ['POST',   /^\/api\/pagos\/([\w-]+)\/confirmar$/,      confirmarPagoConTarjeta],
+  ['POST',   /^\/api\/pagos\/([\w-]+)\/cancelar$/,       cancelarMiTransferencia],
   ['GET',    /^\/api\/pagos\/([\w-]+)$/,                 verPago],
   ['GET',    /^\/api\/metodos-pago$/,                    misMetodosPago],
   ['POST',   /^\/api\/metodos-pago\/([\w-]+)\/activar$/, activarMetodoPagoRuta],

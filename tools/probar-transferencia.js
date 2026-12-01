@@ -1286,6 +1286,36 @@ db.cargarSecuencia({
     servicios.COBRO_CON_RNC.activo = false;
   }
 
+  /* Victor, 2026-12-01: una transferencia pedida y no pagada se puede
+     cancelar desde el panel y caduca sola a los 7 días. Antes quedaba en
+     espera para siempre y bloqueaba borrar el borrador o la cuenta. */
+  console.log('\n36. Cancelar una transferencia pedida y caducidad a los 7 días');
+  {
+    encender();
+    const quien = cuentaConLegales('cancela-transferencia@prueba.invalid', 'Quien Cancela');
+    let r = await comprar({ plan: 'destacado', cupo: 1, dias: 30 }, quien);
+    const idPago = r.datos && r.datos.pago && r.datos.pago.id;
+    ok(r.codigo === 202 && !!idPago, `queda un pago pendiente (${r.codigo})`);
+
+    let x = await pedir({ metodo: 'POST', url: `/api/pagos/${idPago}/cancelar`, cabeceras: ajena.cabeceras });
+    ok(x.codigo === 404 && db.pagoPorId(idPago).estado === 'pendiente', `otra cuenta no lo cancela (${x.codigo})`);
+    x = await pedir({ metodo: 'POST', url: `/api/pagos/${idPago}/cancelar`, cabeceras: quien.cabeceras });
+    ok(x.codigo === 200 && db.pagoPorId(idPago).estado === 'rechazado', `el dueño lo cancela (${x.codigo})`);
+    x = await pedir({ metodo: 'POST', url: `/api/pagos/${idPago}/cancelar`, cabeceras: quien.cabeceras });
+    ok(x.codigo === 409, `cancelar otra vez: 409 (${x.codigo})`);
+
+    r = await comprar({ plan: 'destacado', cupo: 1, dias: 30 }, quien);
+    const viejo = r.datos.pago.id;
+    r = await comprar({ plan: 'premium', cupo: 1, dias: 30 }, quien);
+    const reciente = r.datos.pago.id;
+    ejecuta('UPDATE pagos SET creado = ? WHERE id = ?', new Date(Date.now() - 8 * 86400000).toISOString(), viejo);
+    const tareas = require('./tareas');
+    await tareas.TAREAS['caducar-transferencias']();
+    ok(db.pagoPorId(viejo).estado === 'rechazado', 'la de hace 8 días caduca');
+    ok(db.pagoPorId(reciente).estado === 'pendiente', 'la de hoy sigue en espera');
+    apagar();
+  }
+
   apagar();
   console.log(`\n${comprobaciones} comprobaciones, ${fallos} fallos`);
   process.exit(fallos ? 1 : 0);

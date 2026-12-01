@@ -3989,6 +3989,15 @@ function pagosPendientesDe(idOrg) {
     });
 }
 
+/* Transferencias pedidas hace más de N días que nunca llegaron (Victor,
+   2026-12-01: caducan solas a los 7). Solo transferencias: un cobro con
+   tarjeta lo resuelve la pasarela o su conciliación. */
+const transferenciasCaducadas = (dias = 7) =>
+  abrir().prepare(`SELECT id, referencia, organizacion_id, intencion FROM pagos
+                   WHERE procesador = 'transferencia' AND estado = 'pendiente' AND creado < ?
+                   ORDER BY creado`)
+    .all(new Date(Date.now() - dias * 86400000).toISOString());
+
 const ESTADOS_CONSOLA = ['pendiente', 'aprobado', 'rechazado'];
 
 /* Las transferencias para la consola. Solo `procesador = 'transferencia'`:
@@ -7506,7 +7515,7 @@ module.exports = {
   sucursalesDe, sucursal, crearSucursal, actualizarSucursal, desactivarSucursal, marcarPrincipal,
   planes, planMasContratado, planPorId, suscripcionActiva, suscripcionesDe, suscripcion,
   suscripcionConHueco, comprarCupos, ampliarCupos, membresiaInterna,
-  registrarCobro, aprobarPago, rechazarPago, pagosPendientesDe, pagosParaConsola,
+  registrarCobro, aprobarPago, rechazarPago, pagosPendientesDe, pagosParaConsola, transferenciasCaducadas,
   publicacionesParaConsola, cobrosParaConsola, renovacionesParaConsola,
   moverAnuncioDeSuscripcion, refrescarAnunciosDe,
   /* Renovación y vencimientos (fase 05.3). */
