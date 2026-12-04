@@ -38,8 +38,11 @@ const DOCUMENTOS = [
     // por SMS y el SMS como encargado, y cambia «cupos» por «capacidad de
     // publicaciones activas». Quien aceptó la 2.1 vuelve a aceptar antes de
     // publicar o pagar. La fecha debe ser la misma que enseña legal.html.
-    version: '2.2',
-    vigenteDesde: '2026-10-01',
+    // 2.3 (2026-12-04): con el e-CF los datos fiscales se transmiten a la
+    // DGII siempre, no solo «cuando exista requerimiento legal», que era lo
+    // único que decía la 2.2.
+    version: '2.3',
+    vigenteDesde: '2026-12-04',
     obligatorio: true,
   },
   {
@@ -55,7 +58,7 @@ const DOCUMENTOS = [
   {
     id: 'contratacion',
     nombre: 'Condiciones de contratación y pagos',
-    version: '2.3',
+    version: '2.4',
     // La 2.1 subió porque la 2.0 decía «no incluyen el ITBIS», lo contrario
     // de lo que se enseña (precio final con ITBIS incluido). La 2.2 sube
     // porque la 2.1 decía que la vigencia empieza al aprobarse el pago, y
@@ -64,7 +67,11 @@ const DOCUMENTOS = [
     // que se vuelva a aceptar antes de pagar (PARA_PAGAR, más abajo).
     // La 2.3 sube porque 1.1, 1.2 y 4.2 hablaban de "cupos"; ahora dicen
     // capacidad de publicaciones activas, con el mismo sentido.
-    vigenteDesde: '2026-09-29',
+    // La 2.4 (2026-12-04) sube porque 2.2 prometía «comprobante fiscal con
+    // RNC» al pagar, y desde el 2026-12-01 el sitio no lo ofrece
+    // (COBRO_CON_RNC apagado): la factura de crédito fiscal es un e-CF que
+    // se pide después de pagar, como hacen otras tiendas del país.
+    vigenteDesde: '2026-12-04',
     // Se exige al pagar, no antes.
     obligatorio: false,
   },

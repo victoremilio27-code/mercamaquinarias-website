@@ -16,7 +16,17 @@ progress:
 
 # Project State
 
-## Para retomar (actualizado 2026-12-01) — EMPIEZA AQUÍ
+## Para retomar (actualizado 2026-12-04) — EMPIEZA AQUÍ
+
+**2026-12-04 (rama `claude/fervent-gates-g2bm9w`):** Victor vio cómo factura tuboleta.com.do (se paga
+sin datos fiscales y la factura con RNC se pide después) y quiere lo mismo. Hecho: retoques legales.
+Contratación 2.4 (§2.2-2.4: recibo + e-CF; la factura de crédito fiscal se pide a `facturacion@` después
+de pagar, mejor en 48 h; si ya salió la de consumo, E34 + E31 dentro del mismo mes) y Privacidad 2.3 (la
+DGII como destinataria de los e-CF). **Pendiente de su luz verde:** formulario «Solicitar factura con
+crédito fiscal» (pantalla de pago, correo del recibo y panel; dealer con RNC aprobado, relleno) y bandeja
+«e-CF por emitir» en la consola (pegar el e-NCF y el PDF, que se envía al cliente). Lleva migración.
+El plazo de 48 h / mismo mes es propuesta de Claude: **confirmarlo con el contador**. Cuando exista el
+formulario, §2.3 añade «o desde su panel» (sube otra versión).
 
 **Desde el 2026-12-01 Codex no se usa: solo trabaja Claude** (ver `CLAUDE.md`). Todo lo de abajo sobre
 tandas, `@codex`, parches y `tools/codex.js` es historia: el recolector, `AGENTS.md`, `CICLO.md`,
