@@ -13,6 +13,15 @@
      7. El menú crece desde el botón que lo abrió, no desde la nada.
      8. Buscador de la cabecera que se desenrolla desde su icono.
 
+   Y del segundo reel (2026-12-21), del 6 al 9:
+
+     9.  Avisos que se apilan en un montón y se abren al pasar por encima.
+     10. Deslizar una fila para descubrir su acción (guardados, táctil).
+     11. Marca de «hecho» que se dibuja: el círculo se cierra y la
+         palomita aparece detrás (CSS y `checkDibujado` de app.js).
+     12. Carrusel con profundidad: lo que entra o sale por los bordes se
+         encoge y se desenfoca (CSS con animación ligada al scroll).
+
    Todo es una capa encima de lo que ya funcionaba: si este archivo no
    carga, el sitio hace exactamente lo mismo, solo que sin moverse.
    La única excepción es el borrado con «mantener», y por eso quien lo
@@ -328,7 +337,170 @@
     });
   }
 
+  /* ── 9. Pila de avisos ─────────────────────────────────────
+     `tostada(texto, tipo)` muestra un aviso abajo y al centro. Varios
+     seguidos se apilan en un montón (cada uno un poco más pequeño y
+     más arriba que el siguiente) y al pasar el ratón, o al tocarlo, el
+     montón se abre en lista. Cada uno se va solo a los 4 s, salvo
+     mientras se mira. El contenedor es una región `status`: el lector
+     de pantalla oye el aviso aunque no lo vea. */
+  var pila = null;
+  var TOPE_VISIBLES = 3;
+  var ICONO_BIEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>';
+  var ICONO_MAL = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v6M12 17h.01"/></svg>';
+
+  function laPila() {
+    if (pila) return pila;
+    pila = document.createElement('div');
+    pila.className = 'tostadas';
+    pila.setAttribute('role', 'status');
+    pila.setAttribute('aria-live', 'polite');
+    document.body.appendChild(pila);
+    // En táctil no hay «pasar por encima»: un toque abre el montón.
+    pila.addEventListener('click', function () { pila.classList.toggle('tostadas--abiertas'); });
+    return pila;
+  }
+
+  function recolocar() {
+    var hijos = Array.prototype.filter.call(pila.children, function (t) { return !t.classList.contains('tostada--saliendo'); });
+    var desplazado = 0;
+    // El más nuevo va al final del DOM y delante de todos.
+    for (var i = hijos.length - 1, n = 0; i >= 0; i--, n++) {
+      var t = hijos[i];
+      t.style.setProperty('--i', n);
+      t.style.setProperty('--desplazado', desplazado + 'px');
+      t.toggleAttribute('data-lejana', n >= TOPE_VISIBLES);
+      desplazado += t.offsetHeight + 8;
+    }
+    if (!hijos.length) pila.classList.remove('tostadas--abiertas');
+  }
+
+  function quitarTostada(t) {
+    if (t.classList.contains('tostada--saliendo')) return;
+    t.classList.add('tostada--saliendo');
+    recolocar();
+    setTimeout(function () { t.remove(); if (pila) recolocar(); }, reducido.matches ? 0 : 320);
+  }
+
+  function programar(t, ms) {
+    setTimeout(function () {
+      // Mientras alguien la está leyendo (ratón encima o montón abierto), espera.
+      if (pila.matches(':hover') || pila.classList.contains('tostadas--abiertas')) return programar(t, 1500);
+      quitarTostada(t);
+    }, ms);
+  }
+
+  window.tostada = function (texto, tipo) {
+    var p = laPila();
+    var t = document.createElement('div');
+    t.className = 'tostada' + (tipo === 'error' ? ' tostada--error' : '');
+    t.innerHTML = '<span class="tostada__ico">' + (tipo === 'error' ? ICONO_MAL : ICONO_BIEN) + '</span><span class="tostada__texto"></span>';
+    t.querySelector('.tostada__texto').textContent = texto;
+    p.appendChild(t);
+    recolocar();
+    programar(t, 4000);
+    return t;
+  };
+
+  /* ── 10. Deslizar para descubrir la acción ─────────────────
+     Una fila con `data-deslizar` lleva una superficie
+     (`data-deslizar-superficie`) que se arrastra a la izquierda y deja
+     ver su botón (`data-deslizar-accion`). Pasado el ancho del botón,
+     el botón se estira con el dedo y la fila ofrece resistencia. Solo
+     con el dedo: con ratón el botón está a la vista, como siempre. El
+     botón sigue en el DOM y con el foco la fila se abre (CSS), así que
+     el teclado y el lector de pantalla no dependen del gesto. */
+  var tactil = window.matchMedia('(pointer: coarse)');
+  var ANCHO_ACCION = 88;
+  var abierta = null;
+
+  function fijar(fila, x, animar) {
+    var sup = fila.querySelector('[data-deslizar-superficie]');
+    var accion = fila.querySelector('[data-deslizar-accion]');
+    fila.classList.toggle('is-arrastrando', !animar);
+    sup.style.transform = x ? 'translateX(' + x + 'px)' : '';
+    accion.style.width = Math.max(ANCHO_ACCION, -x) + 'px';
+    if (!x) accion.style.width = '';
+  }
+  function cerrar(fila) { if (fila) { fijar(fila, 0, true); fila.classList.remove('is-abierta'); } if (abierta === fila) abierta = null; }
+
+  function prepararDeslizables(raiz) {
+    if (!tactil.matches) return;
+    Array.prototype.forEach.call((raiz || document).querySelectorAll('[data-deslizar]'), function (fila) {
+      fila.classList.add('deslizable');
+    });
+  }
+
+  (function () {
+    var fila = null, x0 = 0, y0 = 0, base = 0, x = 0, decidido = false, horizontal = false, movio = false;
+
+    document.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType === 'mouse') return;
+      var sup = ev.target.closest && ev.target.closest('.deslizable [data-deslizar-superficie]');
+      if (abierta && (!sup || sup.closest('[data-deslizar]') !== abierta) && !(ev.target.closest && ev.target.closest('[data-deslizar-accion]'))) cerrar(abierta);
+      if (!sup) return;
+      fila = sup.closest('[data-deslizar]');
+      x0 = ev.clientX; y0 = ev.clientY;
+      base = fila === abierta ? -ANCHO_ACCION : 0;
+      x = base; decidido = false; horizontal = false; movio = false;
+    });
+    document.addEventListener('pointermove', function (ev) {
+      if (!fila) return;
+      var dx = ev.clientX - x0, dy = ev.clientY - y0;
+      if (!decidido) {
+        if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
+        decidido = true;
+        horizontal = Math.abs(dx) > Math.abs(dy);
+        if (!horizontal) { fila = null; return; }   // era scroll vertical
+      }
+      movio = true;
+      x = Math.min(0, base + dx);
+      // Más allá del botón, cada píxel del dedo mueve medio: resistencia.
+      if (x < -ANCHO_ACCION) x = -ANCHO_ACCION + (x + ANCHO_ACCION) * 0.5;
+      fijar(fila, x, false);
+    });
+    /* El dedo que arrastró no debe además abrir el anuncio al soltar, y
+       un toque sobre una fila abierta la cierra en vez de navegar. El
+       freno se quita solo: si el navegador no llega a lanzar el clic,
+       no puede quedarse esperando al siguiente toque legítimo. */
+    function frenarClic(f) {
+      function evitar(ev) { ev.preventDefault(); ev.stopPropagation(); }
+      f.addEventListener('click', evitar, true);
+      setTimeout(function () { f.removeEventListener('click', evitar, true); }, 400);
+    }
+    function soltar() {
+      if (!fila) return;
+      if (movio) {
+        if (x < -ANCHO_ACCION / 2) {
+          if (abierta && abierta !== fila) cerrar(abierta);
+          fijar(fila, -ANCHO_ACCION, true);
+          fila.classList.add('is-abierta');
+          abierta = fila;
+        } else cerrar(fila);
+        frenarClic(fila);
+      } else if (fila === abierta) {
+        cerrar(fila);
+        frenarClic(fila);
+      }
+      fila = null;
+    }
+    document.addEventListener('pointerup', soltar);
+    document.addEventListener('pointercancel', soltar);
+  })();
+
+  // Las filas se pintan después de cargar (guardados.html las pide a la
+  // API): se preparan al aparecer.
+  if (window.MutationObserver) {
+    new MutationObserver(function (cambios) {
+      if (!tactil.matches) return;
+      for (var i = 0; i < cambios.length; i++) {
+        if (cambios[i].addedNodes.length) { prepararDeslizables(); return; }
+      }
+    }).observe(document.documentElement, { childList: true, subtree: true });
+  }
+
   function arrancar() {
+    prepararDeslizables();
     Array.prototype.forEach.call(document.querySelectorAll('.pestanas'), montarPildora);
     montarBuscador();
   }
