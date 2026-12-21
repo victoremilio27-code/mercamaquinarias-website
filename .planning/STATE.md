@@ -16,7 +16,15 @@ progress:
 
 # Project State
 
-## Para retomar (actualizado 2026-12-04) — EMPIEZA AQUÍ
+## Para retomar (actualizado 2026-12-21) — EMPIEZA AQUÍ
+
+**2026-12-21 (rama `claude/quirky-brahmagupta-rpi3bd`):** microinteracciones pedidas por Victor a partir de
+un reel (las 8 primeras de 10). Todo en `assets/microinteracciones.js` y la sección final de `styles.css`:
+interruptores (`role="switch"`) en filtros y renovación automática, borrar alerta manteniendo pulsado
+(sin `confirm()`), imán en «Publicar equipo» y el botón del héroe, píldora en las pestañas de cuenta,
+esqueletos en catálogo y recientes, el botón de video que se vuelve barra, menús que crecen desde su botón
+y buscador desplegable en la cabecera (Ctrl/⌘K; no en portada, catálogo ni móvil). La reducción a 720p y
+el «mantener» con el dedo conviene mirarlos en un teléfono de verdad.
 
 **2026-12-04 (rama `claude/fervent-gates-g2bm9w`):** Victor vio cómo factura tuboleta.com.do (se paga
 sin datos fiscales y la factura con RNC se pide después) y quiere lo mismo. Hecho: retoques legales.

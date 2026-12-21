@@ -16,7 +16,13 @@ const puppeteer = require('puppeteer');
 /* Vacío mientras el transporte esté suspendido: el mapa con GPS era
    lo único animado del sitio y su página ya no lo monta. Al volver el
    servicio, se vuelven a apuntar aquí sus selectores. */
-const ANIMADOS = [];
+const ANIMADOS = [
+  // Microinteracciones (2026-12-21): la píldora de las pestañas, el
+  // buscador que se desenrolla en la cabecera y el botón magnético.
+  { pagina: 'cuenta.html', sel: '.pestanas__pildora', prop: 'transitionDuration' },
+  { pagina: 'categorias.html', sel: '.cab__buscar-caja', prop: 'transitionDuration' },
+  { pagina: 'index.html', sel: '.cab__nav-cta', prop: 'transitionDuration' },
+];
 
 function leerBase(argv) {
   const i = argv.indexOf('--base');
@@ -79,7 +85,7 @@ async function main() {
      mientras el servicio esté suspendido solo anuncia la suspensión.
      Cuando vuelva, esta comprobación vuelve con él: `refrescaSolo`
      se queda para no tener que reescribirla. */
-  if (ANIMADOS.length) {
+  if (ANIMADOS.some((a) => a.pagina === 'transporte.html')) {
     console.log('\nRefresco automático del mapa (17 s de observación):');
     const conMov = await refrescaSolo(navegador, `${base}/transporte.html`, false);
     const sinMov = await refrescaSolo(navegador, `${base}/transporte.html`, true);
@@ -88,7 +94,7 @@ async function main() {
     if (sinMov !== 0) fallos.push('el mapa se sigue refrescando solo con movimiento reducido');
   } else {
     console.log();
-    console.log('Sin elementos animados que comprobar.');
+    console.log('Sin mapa de transporte que observar (el servicio sigue suspendido).');
   }
 
   await navegador.close();

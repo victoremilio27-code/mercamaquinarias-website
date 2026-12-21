@@ -287,8 +287,15 @@ async function registrar(p, { tipo, correo, nombre, extra = {} }) {
   const alerta = await p.$('#listaAlertas [data-alerta]');
   if (alerta) {
     ok('el panel muestra la búsqueda guardada en «Mis alertas»');
-    p.once('dialog', async (dialogo) => dialogo.accept());
-    await p.click('#listaAlertas [data-borrar-alerta]');
+    // Borrar se confirma manteniendo pulsado el botón (microinteracciones.js):
+    // un clic suelto ya no borra. Se mantiene 1,4 s, algo más que el segundo
+    // que tarda en llenarse.
+    const botonBorrar = await p.$('#listaAlertas [data-borrar-alerta]');
+    const caja = await botonBorrar.boundingBox();
+    await p.mouse.move(caja.x + caja.width / 2, caja.y + caja.height / 2);
+    await p.mouse.down();
+    await new Promise((r) => setTimeout(r, 1400));
+    await p.mouse.up();
     await p.waitForFunction(() => !document.querySelector('#listaAlertas [data-alerta]'), { timeout: 5000 }).catch(() => {});
     if (!(await p.$('#listaAlertas [data-alerta]'))) ok('la alerta se borra desde el panel');
     else anota('alertas', 'flujo', 'la alerta siguió en el panel después de borrarla');
