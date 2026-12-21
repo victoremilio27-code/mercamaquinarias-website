@@ -27,7 +27,13 @@ con capacidad contratada y 15,000 visitas al catálogo.
 Herramientas: Claude escribe todos los textos, guiones y los informes (sin costo extra). Para imágenes y
 videos con IA basta un plan gratuito (Canva, CapCut o similar); si Victor quiere más calidad, un plan
 pago de ~US$15/mes, fuera de este presupuesto. Fotos reales de equipos del catálogo (con permiso del
-anunciante) rinden más que las generadas: se usan primero.
+anunciante) rinden más que las generadas: se usan primero. La voz de los videos se hace con
+ElevenLabs (plan Starter, ~US$5/mes: el gratuito no permite uso comercial) y se monta en CapCut.
+
+**Tono de los anuncios (Victor, 2026-12-21): llamativos, nunca cursis.** Nada de frases de tarjeta
+de felicitación ("tu sueño", "juntos construimos", "con el corazón"), ni música melosa, ni familias
+sonriendo. Sí: la máquina en grande, el precio o el dato que importa en el primer segundo, frases
+cortas y directas, contraste fuerte, ritmo rápido y una sola llamada a la acción.
 
 **Topes de seguridad (Claude los respeta sin preguntar):**
 - Nunca más de **RD$1,500 por día** sumando todas las campañas.
