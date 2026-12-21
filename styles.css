@@ -304,7 +304,13 @@ main { padding-block: 16px 40px; }
    pegados unos a otros. `:not([hidden])` para no pisar el atributo. */
 #filtrosEspecificaciones:not([hidden]) { display: flex; flex-direction: column; gap: 8px; }
 
-select, .calc__campo input, .rango input {
+/* «Buscar» pasó a `type="search"` el 2026-12-01 (buscar por código) y
+   se quedó fuera de la regla de abajo: salía con el borde hundido y las
+   esquinas rectas del navegador, distinta de los selectores de al lado.
+   Safari, además, dibuja la suya propia si no se le quita la apariencia. */
+.campo--buscar input { -webkit-appearance: none; appearance: none; }
+
+select, .calc__campo input, .rango input, .campo--buscar input {
   width: 100%;
   height: 31px;
   padding: 0 8px;
@@ -318,8 +324,8 @@ select, .calc__campo input, .rango input {
 /* El #C9C6BC de antes no existía en oscuro y en claro era MÁS pálido que
    el borde de reposo (--app-borde-control): el realce apagaba el borde.
    --gris-acero es más marcado que el de reposo en los dos temas. */
-select:hover, .calc__campo input:hover, .rango input:hover { border-color: var(--gris-acero); }
-select:focus, .calc__campo input:focus, .rango input:focus { outline: none; border-color: var(--ambar); box-shadow: 0 0 0 2px rgba(242, 169, 0, .2); }
+select:hover, .calc__campo input:hover, .rango input:hover, .campo--buscar input:hover { border-color: var(--gris-acero); }
+select:focus, .calc__campo input:focus, .rango input:focus, .campo--buscar input:focus { outline: none; border-color: var(--ambar); box-shadow: 0 0 0 2px rgba(242, 169, 0, .2); }
 
 .form__pie {
   display: flex;
