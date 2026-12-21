@@ -212,6 +212,16 @@ function avisoHTML(e) {
   </a></li>`;
 }
 
+/* La marca de «hecho» que se dibuja: primero se cierra el círculo y la
+   palomita entra detrás (del reel de transiciones de Victor). Va en los
+   momentos que cierran algo: anuncio publicado y solicitud enviada.
+   `pathLength="1"` deja animar el trazo sin medirlo. */
+function checkDibujado(clase = '') {
+  return `<svg class="check-dibujado ${clase}" viewBox="0 0 52 52" aria-hidden="true">
+    <circle class="check-dibujado__circulo" cx="26" cy="26" r="23" pathLength="1"/>
+    <path class="check-dibujado__marca" d="m15.5 27 7 7 14-15" pathLength="1"/></svg>`;
+}
+
 /* Tarjetas de espera mientras llega el catálogo. Miden lo mismo que
    `avisoHTML`, así que al cambiarse por los anuncios no salta nada: es
    la mitad del esqueleto que «da paso» (la otra es `revelar`). Van
@@ -1340,6 +1350,12 @@ function montarAccionesFicha(e, cont) {
 
   let reloj = null;
   const avisar = (texto) => {
+    // Con la pila de avisos (microinteracciones.js) el aviso sale abajo
+    // y lo anuncia ella; el párrafo de estado se queda solo sin ella.
+    if (window.tostada) {
+      window.tostada(texto, /^No se pudo/.test(texto) ? 'error' : '');
+      return;
+    }
     estado.textContent = texto;
     clearTimeout(reloj);
     reloj = setTimeout(() => { estado.textContent = ''; }, 2500);
@@ -1439,9 +1455,12 @@ async function montarGuardados() {
     /* La tarjeta del catálogo es un enlace entero; el botón de quitar va
        FUERA de él, porque un botón dentro de un enlace es un control
        anidado que ni el teclado ni un lector de pantalla manejan bien. */
-    lista.innerHTML = vigentes.map((e) => `<li class="guardado">
-      ${avisoHTML(e).replace(/^<li class="aviso">/, '<div class="aviso">').replace(/<\/li>$/, '</div>')}
-      <button type="button" class="btn-tabla guardado__quitar" data-quitar="${esc(e.id)}"
+    /* `data-deslizar`: en el teléfono la tarjeta se desliza a la
+       izquierda y deja ver «Quitar» detrás (microinteracciones.js). Con
+       ratón el botón sigue a la vista debajo, como antes. */
+    lista.innerHTML = vigentes.map((e) => `<li class="guardado" data-deslizar>
+      ${avisoHTML(e).replace(/^<li class="aviso">/, '<div class="aviso" data-deslizar-superficie>').replace(/<\/li>$/, '</div>')}
+      <button type="button" class="btn-tabla guardado__quitar" data-quitar="${esc(e.id)}" data-deslizar-accion
         aria-label="Quitar ${esc(nombreEquipo(e))} de guardados">Quitar</button>
     </li>`).join('');
 
@@ -1462,6 +1481,7 @@ async function montarGuardados() {
     GUARDADOS.quitar([btn.dataset.quitar]);
     montarEnlaceGuardados();
     pintar();
+    if (window.tostada) window.tostada('Quitado de sus guardados.');
   });
 
   $('#btnQuitarRetirados').addEventListener('click', () => {
@@ -2704,7 +2724,7 @@ function montarCotizaciones() {
         form.hidden = true;
         destino.hidden = false;
         destino.innerHTML = `
-          <h3 class="resumen__titulo">${icono('i-check')} Solicitud enviada</h3>
+          <h3 class="resumen__titulo">${checkDibujado('check-dibujado--chico')} Solicitud enviada</h3>
           <p class="resumen__texto">${esc(r.mensaje)}</p>
           <dl class="resumen__lista">
             <div><dt>Referencia</dt><dd class="num">${esc(r.referencia)}</dd></div>

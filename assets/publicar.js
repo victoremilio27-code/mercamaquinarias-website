@@ -2238,7 +2238,7 @@ function pintarConfirmacion(respuesta) {
   const caja = $('#publicado');
   caja.hidden = false;
   caja.innerHTML = `
-    <div class="publicado__sello">${icono('i-check')}</div>
+    <div class="publicado__sello">${checkDibujado()}</div>
     ${cabecera}
 
     <dl class="publicado__datos">
@@ -2436,7 +2436,7 @@ function pintarConfirmacionPublicacion(r) {
   const caja = $('#publicado');
   caja.hidden = false;
   caja.innerHTML = `
-    <div class="publicado__sello">${icono('i-check')}</div>
+    <div class="publicado__sello">${checkDibujado()}</div>
     <h2 class="publicado__titulo">Anuncio publicado</h2>
     <p class="publicado__texto">
       ${equipo} ya está visible en el catálogo y empieza a recibir contactos.

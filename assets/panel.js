@@ -71,7 +71,8 @@ async function montarAlertas() {
       await api(`/busquedas/${encodeURIComponent(boton.dataset.borrarAlerta)}`, { metodo: 'DELETE' });
       boton.closest('tr').remove();
       if (!caja.querySelector('tbody tr')) pintarAlertas([]);
-      $('#estadoAlertas').textContent = 'Alerta borrada.';
+      if (window.tostada) window.tostada('Alerta borrada.');
+      else $('#estadoAlertas').textContent = 'Alerta borrada.';
     } catch (e) {
       boton.disabled = false;
       $('#estadoAlertas').textContent = e.message;
