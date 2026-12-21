@@ -63,6 +63,15 @@ siguiendo la hoja de cada semana; el resto del plan no cambia.
 - Nada de «vende en horas» ni cifras de visitas que no tengamos: decir lo que es verdad (verificación de
   teléfonos, horas de uso, filtros, alertas).
 
+**Oferta de lanzamiento (Victor, 2026-12-21): es el gancho del mes 1.** Publicar en el plan Estándar
+no cuesta nada desde el día del lanzamiento y durante un mes (la fecha de fin la fija el sitio, en
+`planes.promo_hasta`; los anuncios dicen la misma fecha y ni un día más). Todas las piezas de vendedores
+del mes 1 abren con ella y llevan la fecha de cierre para crear urgencia:
+- «Publique su equipo GRATIS. Solo hasta el [fecha]. MercaMaquinarias.com»
+- «Su excavadora parada no le paga nada. Publíquela gratis este mes.»
+- «Primer mes: publicar no cuesta nada. Después, desde RD$2,188.»
+Cuando la oferta termine, las piezas que la mencionan se apagan ese mismo día.
+
 **Vendedores (mes 1 y 2):**
 - «¿Tiene una excavadora, un volteo o una retro parada? Publíquela donde la buscan los contratistas.
   Horas de uso, fotos, video y su teléfono verificado. Desde RD$2,188.»
