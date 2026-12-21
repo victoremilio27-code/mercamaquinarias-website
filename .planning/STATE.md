@@ -18,6 +18,13 @@ progress:
 
 ## Para retomar (actualizado 2026-12-21) — EMPIEZA AQUÍ
 
+**PENDIENTE PARA EL DÍA DEL LANZAMIENTO (Victor, 2026-12-21):** la oferta «Estándar gratis» venció el
+2026-11-30 y producción cobra el Estándar a precio normal. Victor la quiere **desde el día del lanzamiento
+hasta un mes después**, y dijo que se cambia «cuando vaya a lanzar»: no tocarla antes. Ese día: migración
+nueva al final de `MIGRACIONES` con `UPDATE planes SET promo_hasta = '<lanzamiento + 1 mes>' WHERE nivel =
+'estandar' AND precio_promocional IS NOT NULL` (en producción `precio_promocional` sigue en 0), con la prueba
+del precio escrita antes. Los anuncios del mes 1 giran en torno a esa oferta (`PLAN-PUBLICIDAD.md` §3).
+
 **2026-12-21 (rama `claude/quirky-brahmagupta-rpi3bd`):** microinteracciones pedidas por Victor a partir de
 un reel (las 8 primeras de 10). Todo en `assets/microinteracciones.js` y la sección final de `styles.css`:
 interruptores (`role="switch"`) en filtros y renovación automática, borrar alerta manteniendo pulsado
