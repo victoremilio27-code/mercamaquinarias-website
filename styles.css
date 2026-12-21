@@ -5424,3 +5424,195 @@ main > .envoltura > section.panel {
 .mensaje-vendedor__form small { font-weight: 400; color: var(--gris-acero); }
 .mensaje-vendedor__aviso { font-size: 13px; font-weight: 600; color: var(--verde); }
 .mensaje-vendedor__aviso--error { color: var(--texto-peligro); }
+
+/* ═══════════════════════════════════════════════════════════
+   MICROINTERACCIONES (2026-12-21)
+
+   Las ocho que Victor eligió de un reel de transiciones. El porqué de
+   cada una está en assets/microinteracciones.js; aquí va lo que se ve.
+   Con movimiento reducido, la regla global las deja en .01ms; lo que
+   se repetiría sin fin (el brillo del esqueleto) se apaga a mano abajo.
+   ═══════════════════════════════════════════════════════════ */
+
+/* ── 1. Interruptor que se estira ───────────────────────────
+   Sigue siendo una casilla de verdad (`role="switch"`): el formulario
+   manda lo mismo y el teclado funciona igual. */
+input[role="switch"] {
+  -webkit-appearance: none; appearance: none;
+  position: relative; flex: none;
+  width: 38px; height: 22px; margin: 0;
+  border-radius: 999px; cursor: pointer; vertical-align: middle;
+  background: var(--app-soft);
+  box-shadow: inset 0 0 0 1px var(--app-borde-control);
+  transition: background-color .2s ease, box-shadow .2s ease;
+}
+input[role="switch"]::before {
+  content: ""; position: absolute; top: 3px; left: 3px;
+  width: 16px; height: 16px; border-radius: 999px;
+  background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, .28);
+  transition: left .3s cubic-bezier(.3, 1.4, .5, 1), width .16s ease;
+}
+input[role="switch"]:checked { background: var(--app-accent); box-shadow: inset 0 0 0 1px transparent; }
+input[role="switch"]:checked::before { left: 19px; }
+/* Al apretar, la perilla se aplasta hacia donde va a ir. */
+input[role="switch"]:active::before { width: 21px; }
+input[role="switch"]:checked:active::before { left: 14px; }
+input[role="switch"]:focus-visible { outline: 2px solid var(--app-accent); outline-offset: 2px; }
+/* El borde de delante sale primero y el de atrás lo alcanza al aterrizar. */
+input[role="switch"].interruptor--tocado::before { animation: perilla-apagar .34s cubic-bezier(.3, 1.2, .5, 1); }
+input[role="switch"].interruptor--tocado:checked::before { animation-name: perilla-encender; }
+@keyframes perilla-encender {
+  0%   { left: 3px;  width: 16px; }
+  40%  { left: 5px;  width: 26px; }
+  100% { left: 19px; width: 16px; }
+}
+@keyframes perilla-apagar {
+  0%   { left: 19px; width: 16px; }
+  40%  { left: 7px;  width: 26px; }
+  100% { left: 3px;  width: 16px; }
+}
+.casilla:has(> input[role="switch"]) { align-items: center; }
+.renovar-auto:has(> input[role="switch"]) { gap: 9px; }
+
+/* ── 2. Mantener para confirmar ─────────────────────────────
+   El relleno es la cuenta atrás: lo mueve el script fotograma a
+   fotograma con `--mantener`, no una transición. */
+[data-mantener] {
+  position: relative; overflow: hidden; isolation: isolate;
+  touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  transition: scale .15s ease;
+}
+[data-mantener]::before {
+  content: ""; position: absolute; inset: 0; z-index: -1;
+  background: var(--texto-peligro); opacity: .2;
+  transform: scaleX(var(--mantener, 0)); transform-origin: left center;
+}
+[data-mantener].is-manteniendo { scale: .97; }
+
+/* ── 3. Botón magnético ─────────────────────────────────── */
+/* `.cab__nav a` pone su propia transición y gana por especificidad: de
+   ahí el `a.` delante, o el botón saltaría en seco en vez de volver. */
+.cab__nav a.cab__nav-cta, .heroe__buscar .btn {
+  transition: background-color .15s ease, color .15s ease, filter .15s ease,
+    translate .45s cubic-bezier(.2, .9, .3, 1.4);
+}
+.cab__nav a.cab__nav-cta.is-iman, .heroe__buscar .btn.is-iman { transition-duration: .15s, .15s, .15s, .12s; }
+
+/* ── 4. Píldora entre pestañas ──────────────────────────── */
+.pestanas--pildora { position: relative; }
+.pestanas__pildora {
+  position: absolute; top: 3px; bottom: 3px;
+  left: var(--pildora-izq, 3px); right: var(--pildora-der, 50%);
+  background: var(--blanco); border: 1px solid var(--app-borde-control); border-radius: 4px;
+  box-shadow: 0 1px 3px rgba(20, 22, 22, .12);
+  transition-property: left, right;
+  transition-duration: .28s, .28s;
+  transition-timing-function: cubic-bezier(.3, .7, .2, 1);
+  transition-delay: 0s, .07s;          /* hacia la izquierda: delante va el borde izquierdo */
+}
+.pestanas--a-la-derecha .pestanas__pildora { transition-delay: .07s, 0s; }
+.pestanas--quieta .pestanas__pildora { transition: none; }
+.pestanas--pildora .pestanas__op { position: relative; z-index: 1; }
+.pestanas--pildora .pestanas__op--activa { background: transparent; border-color: transparent; box-shadow: none; }
+
+/* ── 5. Esqueleto que da paso al contenido ─────────────────
+   Las tarjetas de espera miden lo mismo que las de verdad, así que al
+   llegar los anuncios nada salta: aparecen encima de donde ya estaban. */
+.aviso--esqueleto { display: grid; gap: 8px; align-content: start; pointer-events: none; --brillo: rgba(255, 255, 255, .55); }
+:root[data-theme="dark"] .aviso--esqueleto { --brillo: rgba(255, 255, 255, .06); }
+.aviso--esqueleto .aviso__foto { margin-bottom: 2px; }
+.esq { display: block; height: 12px; width: 82%; border-radius: 6px; }
+.esq--corta { width: 56%; }
+.esq--precio { height: 16px; width: 42%; margin-top: 4px; }
+.aviso--esqueleto .aviso__foto, .esq {
+  background-color: var(--app-soft);
+  background-image: linear-gradient(90deg, transparent, var(--brillo), transparent);
+  background-size: 60% 100%; background-repeat: no-repeat;
+  animation: esq-brillo 1.4s ease-in-out infinite;
+}
+@keyframes esq-brillo { from { background-position: -80% 0; } to { background-position: 180% 0; } }
+.rejilla--revelada > li { animation: revelar .42s ease both; }
+.rejilla--revelada > li:nth-child(2) { animation-delay: .03s; }
+.rejilla--revelada > li:nth-child(3) { animation-delay: .06s; }
+.rejilla--revelada > li:nth-child(4) { animation-delay: .09s; }
+.rejilla--revelada > li:nth-child(n+5) { animation-delay: .12s; }
+@keyframes revelar { from { opacity: 0; } }
+@media (max-width: 700px) {
+  .aviso--esqueleto { grid-template-columns: minmax(80px, 30%) minmax(0, 1fr); column-gap: 12px; padding: 10px 0; }
+  .aviso--esqueleto .aviso__foto { grid-column: 1; grid-row: 1 / 5; aspect-ratio: 1; border-radius: 12px; margin: 0; }
+  .aviso--esqueleto .esq { grid-column: 2; }
+}
+
+/* ── 6. Del botón a la barra ────────────────────────────── */
+.zona-fotos__btn {
+  transition: background-color .15s ease, color .15s ease, width .38s cubic-bezier(.3, .8, .2, 1),
+    height .38s cubic-bezier(.3, .8, .2, 1), padding .38s ease, border-radius .38s ease;
+}
+.btn.boton-progreso {
+  position: relative; overflow: hidden;
+  height: 10px; padding: 0; color: transparent;
+  background: var(--app-soft); border-color: transparent; border-radius: 999px;
+  pointer-events: none;
+}
+.btn.boton-progreso::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: var(--app-accent);
+  transform: scaleX(var(--avance, 0)); transform-origin: left center;
+  transition: transform .2s linear;
+}
+
+/* ── 7. Menús que crecen desde su botón ─────────────────── */
+@media (prefers-reduced-motion: no-preference) {
+  .detalle__compartir, .cab__nav.is-abierto {
+    transform-origin: var(--origen-x, 50%) var(--origen-y, 0px);
+    transition: opacity .16s ease, scale .26s cubic-bezier(.2, .9, .25, 1.15);
+  }
+  @starting-style {
+    .detalle__compartir, .cab__nav.is-abierto { opacity: 0; scale: .9; }
+  }
+}
+
+/* ── 8. Buscador de la cabecera ─────────────────────────── */
+.cab__buscar { position: relative; flex: none; order: 3; width: 44px; height: 44px; }
+.cab__buscar-caja {
+  position: absolute; top: 0; right: 0; z-index: 2;
+  display: flex; align-items: center;
+  width: 44px; height: 44px; overflow: hidden;
+  background: var(--app-card); border: 1px solid var(--app-borde-control); border-radius: 12px;
+  transition: width .34s cubic-bezier(.2, .8, .2, 1), box-shadow .2s ease;
+}
+.cab__buscar.is-abierto .cab__buscar-caja { width: min(340px, 42vw); box-shadow: var(--app-sombra); }
+.cab__buscar-caja:focus-within { outline: 2px solid var(--app-accent); outline-offset: 2px; }
+.cab__buscar-lupa {
+  flex: none; display: grid; place-items: center;
+  width: 42px; height: 42px; padding: 0;
+  background: transparent; border: 0; border-radius: 11px;
+  color: var(--app-text); cursor: pointer;
+}
+.cab__buscar-lupa:hover { background: var(--app-soft); }
+.cab__buscar-lupa:focus-visible { outline: none; }
+.cab__buscar-lupa svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.cab__buscar-campo {
+  flex: 1; min-width: 0; height: 100%; padding: 0 6px 0 0;
+  background: transparent; border: 0; outline: none;
+  color: var(--app-text); font: inherit; font-size: 14px;
+  opacity: 0; transition: opacity .2s ease .08s;
+}
+.cab__buscar-campo::placeholder { color: var(--app-muted); }
+.cab__buscar-atajo {
+  flex: none; margin-right: 10px; padding: 2px 6px;
+  font: 600 11px/1.4 var(--cuerpo); color: var(--app-muted);
+  background: var(--app-soft); border-radius: 6px;
+  opacity: 0; transition: opacity .2s ease .12s;
+}
+.cab__buscar.is-abierto :is(.cab__buscar-campo, .cab__buscar-atajo) { opacity: 1; }
+/* Abierto tapa la llamada a publicar, y media píldora asomando por
+   debajo se veía rota: mientras se busca, se aparta. */
+.cab__nav a.cab__nav-cta { transition-property: background-color, color, filter, translate, opacity; }
+.cab__inner:has(.cab__buscar.is-abierto) .cab__nav-cta { opacity: 0; pointer-events: none; }
+@media (max-width: 700px) { .cab__buscar { display: none; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .aviso--esqueleto .aviso__foto, .esq { animation: none; }
+  .rejilla--revelada > li, input[role="switch"].interruptor--tocado::before { animation: none; }
+}

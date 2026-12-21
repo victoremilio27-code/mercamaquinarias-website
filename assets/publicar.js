@@ -1032,9 +1032,16 @@ async function agregarVideos(archivos) {
 
   for (const archivo of pendientes.slice(0, sitio)) {
     zona.classList.add('zona-fotos--cargando');
-    if (barra) { barra.hidden = false; barra.value = 0; }
+    /* El botón se convierte en la barra (microinteracciones.js). El
+       `<progress>` sigue ahí para el lector de pantalla, pero sin
+       verse: dos barras a la vez dirían lo mismo dos veces. */
+    const morfo = window.botonAProgreso ? window.botonAProgreso($('#botonVideo')) : null;
+    if (barra) { barra.hidden = false; barra.value = 0; barra.classList.toggle('visualmente-oculto', !!morfo); }
     try {
-      const v = await procesarVideo(archivo, (p) => { if (barra) barra.value = p; });
+      const v = await procesarVideo(archivo, (p) => {
+        if (barra) barra.value = p;
+        if (morfo) morfo.avance(p);
+      });
       estado.videos.push(v);
       pintarVideos();
       guardarBorrador();
@@ -1043,6 +1050,7 @@ async function agregarVideos(archivos) {
     } finally {
       zona.classList.remove('zona-fotos--cargando');
       if (barra) barra.hidden = true;
+      if (morfo) morfo.terminar();
     }
   }
 }
