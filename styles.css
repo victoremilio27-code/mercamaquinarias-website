@@ -5728,3 +5728,13 @@ input[role="switch"].interruptor--tocado:checked::before { animation-name: peril
 @media (prefers-reduced-motion: reduce) {
   .tostada, .deslizable [data-deslizar-superficie], .deslizable [data-deslizar-accion] { transition: none; }
 }
+
+/* «Entrar» vive dentro de `.cab__nav` y `.cab__nav a` le ganaba por
+   especificidad: le dejaba `padding: 4px 0` y el borde inferior de dos
+   píxeles de los enlaces, así que el texto chocaba con el borde derecho
+   y la caja se veía cortada (auditoría del 2026-12-21). En el menú del
+   móvil (≤ 900 px) los enlaces van en columna y se queda como estaba. */
+@media (min-width: 901px) {
+  .cab__nav a.cab__cuenta { padding: 0 13px; border: 1px solid var(--app-borde-control); }
+  .cab__nav a.cab__cuenta:hover { border-color: var(--app-accent); }
+}
