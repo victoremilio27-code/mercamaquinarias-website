@@ -385,7 +385,7 @@
 
     const casilla = renovacion && renovacion.disponible ? `
       <label class="renovar-auto metodo-pago__renovar">
-        <input type="checkbox" data-renovacion-auto${antes.renovacionAutomatica ? ' checked' : ''}>
+        <input type="checkbox" role="switch" data-renovacion-auto${antes.renovacionAutomatica ? ' checked' : ''}>
         <span>${esc(renovacion.texto || 'Renovar automáticamente')}</span>
       </label>` : '';
 

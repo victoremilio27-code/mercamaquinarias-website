@@ -212,6 +212,24 @@ function avisoHTML(e) {
   </a></li>`;
 }
 
+/* Tarjetas de espera mientras llega el catálogo. Miden lo mismo que
+   `avisoHTML`, así que al cambiarse por los anuncios no salta nada: es
+   la mitad del esqueleto que «da paso» (la otra es `revelar`). Van
+   `aria-hidden`: quien usa lector de pantalla ya oye el `aria-busy`. */
+function esqueletosHTML(n) {
+  return Array.from({ length: n }, () => `<li class="aviso aviso--esqueleto" aria-hidden="true">
+    <span class="aviso__foto"></span><span class="esq"></span><span class="esq esq--corta"></span>
+    <span class="esq esq--precio"></span></li>`).join('');
+}
+
+/* Las tarjetas nuevas aparecen con un fundido corto sobre el sitio
+   donde estaba su esqueleto, en vez de un cambio en seco. */
+function revelar(cont) {
+  cont.classList.remove('rejilla--revelada');
+  void cont.offsetWidth;   // para que la animación vuelva a empezar si se repinta
+  cont.classList.add('rejilla--revelada');
+}
+
 /* Fila compacta del panel Destacados: crece sin límite, la lista scrollea. */
 function destacadoHTML(e) {
   return `<li><a class="dest" href="equipo.html?id=${encodeURIComponent(e.id)}">
@@ -459,7 +477,9 @@ async function montarRecientes() {
   if (!cont) return;
   const tope = Number(cont.dataset.tope) || 12;
 
+  cont.innerHTML = esqueletosHTML(4);
   const { anuncios, caido } = await buscarEquipos({ orden: 'recientes', porPagina: tope });
+  revelar(cont);
   cont.innerHTML = anuncios.length
     ? anuncios.map(avisoHTML).join('')
     : `<li class="vacio-min vacio-min--ancho">${caido
@@ -818,6 +838,7 @@ async function montarResultados() {
   }
 
   cont.setAttribute('aria-busy', 'true');
+  cont.innerHTML = esqueletosHTML(8);
   const r = await buscarEquipos({ ...filtros, orden: p.get('orden'), pagina: p.get('pagina') });
   cont.setAttribute('aria-busy', 'false');
 
@@ -852,6 +873,7 @@ async function montarResultados() {
     if (vacio) vacio.hidden = true;
     if (mando) mando.disabled = false;
     cont.innerHTML = r.anuncios.map(avisoHTML).join('');
+    revelar(cont);
     montarPubEnLista(cont);
     return;
   }

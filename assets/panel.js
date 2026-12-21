@@ -34,8 +34,10 @@ function pintarAlertas(busquedas) {
     <tbody>${busquedas.map((b) => `<tr data-alerta="${esc(b.id)}">
       <td><a class="celda-equipo__nombre" href="${esc(enlaceDeAlerta(b.filtros))}">${esc(b.resumen)}</a></td>
       <td><span class="estado ${b.activa ? 'estado--activo' : 'estado--pausado'}">${b.activa ? 'Activa' : 'Pausada'}</span></td>
-      <td class="col-acciones"><button type="button" class="btn-tabla btn-tabla--borrar" data-borrar-alerta="${esc(b.id)}">Borrar</button></td>
-    </tr>`).join('')}</tbody></table></div>`;
+      <td class="col-acciones"><button type="button" class="btn-tabla btn-tabla--borrar" data-borrar-alerta="${esc(b.id)}"
+        ${window.MANTENER ? 'data-mantener title="Mantenga pulsado para borrar" aria-describedby="ayudaBorrarAlerta"' : ''}>Borrar</button></td>
+    </tr>`).join('')}</tbody></table></div>
+    ${window.MANTENER ? '<p class="visualmente-oculto" id="ayudaBorrarAlerta">Mantenga pulsado el botón para borrar la alerta. Dejará de recibir sus avisos.</p>' : ''}`;
 }
 
 async function montarAlertas() {
@@ -44,9 +46,26 @@ async function montarAlertas() {
   const respuesta = await api('/busquedas', { silencioso: true });
   pintarAlertas((respuesta && respuesta.busquedas) || []);
 
-  caja.addEventListener('click', async (ev) => {
+  /* Borrar se confirma manteniendo pulsado (microinteracciones.js): el
+     gesto ya es la confirmación y no hace falta un cuadro encima. Sin
+     ese archivo, el botón no lleva `data-mantener` y se vuelve al
+     `confirm()` de siempre. */
+  caja.addEventListener('mantenido', (ev) => {
     const boton = ev.target.closest('[data-borrar-alerta]');
-    if (!boton || !confirm('¿Borrar esta alerta? Dejará de recibir sus avisos.')) return;
+    if (boton) borrarAlerta(boton);
+  });
+  caja.addEventListener('mantener-corto', (ev) => {
+    if (ev.target.closest('[data-borrar-alerta]')) {
+      $('#estadoAlertas').textContent = 'Para borrar la alerta, mantenga pulsado «Borrar» hasta que se llene.';
+    }
+  });
+  caja.addEventListener('click', (ev) => {
+    const boton = ev.target.closest('[data-borrar-alerta]');
+    if (!boton || boton.hasAttribute('data-mantener')) return;
+    if (confirm('¿Borrar esta alerta? Dejará de recibir sus avisos.')) borrarAlerta(boton);
+  });
+
+  async function borrarAlerta(boton) {
     boton.disabled = true;
     try {
       await api(`/busquedas/${encodeURIComponent(boton.dataset.borrarAlerta)}`, { metodo: 'DELETE' });
@@ -57,7 +76,7 @@ async function montarAlertas() {
       boton.disabled = false;
       $('#estadoAlertas').textContent = e.message;
     }
-  });
+  }
 }
 
 const ESTADOS = {
@@ -270,7 +289,7 @@ function pieRenovarPlan(m) {
     ? `<span class="celda-nota">Renovación en espera · ref. ${esc(r.renovacion_pendiente)}</span>`
     : `<button type="button" class="btn btn--linea btn--chico" data-renovar-plan="${esc(r.id)}">Renovar</button>`;
   const auto = RENOVACION_AUTO.disponible
-    ? `<label class="renovar-auto"><input type="checkbox" data-renovacion-auto="${esc(r.id)}"${r.renovacion_automatica ? ' checked' : ''}> Renovación automática</label>`
+    ? `<label class="renovar-auto"><input type="checkbox" role="switch" data-renovacion-auto="${esc(r.id)}"${r.renovacion_automatica ? ' checked' : ''}> Renovación automática</label>`
       + `<span class="celda-nota" data-renovacion-estado="${esc(r.id)}">${esc(estadoRenovacionAuto(r))}</span>`
     : '';
   return `<span class="membresia__renovar">${accion}${auto}</span>`;
@@ -1787,7 +1806,7 @@ async function montarPanel() {
     const caja = $('#renovarAutomatica');
     // Con el selector de tarjeta la casilla ya va dentro de él.
     if (RENOVACION_AUTO.disponible && !conTarjeta) {
-      caja.innerHTML = `<label class="renovar-auto"><input type="checkbox" id="chkRenovacionAuto"> ${esc(RENOVACION_AUTO.texto || 'Renovar automáticamente')}</label>`;
+      caja.innerHTML = `<label class="renovar-auto"><input type="checkbox" role="switch" id="chkRenovacionAuto"> ${esc(RENOVACION_AUTO.texto || 'Renovar automáticamente')}</label>`;
       caja.hidden = false;
     } else {
       caja.innerHTML = '';
